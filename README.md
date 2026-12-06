@@ -19,6 +19,8 @@ Week 2: Reviewer rejections: 0   (the writer read them first)
 
 ![Dashboard after two weeks](docs/dashboard.png)
 
+Under each post, "Writer read first" lists what the writer pulled from Meko before its first draft and which agent taught each memory: in week 2 that is the reviewer's lessons and the owner's results.
+
 ## Try it offline (no keys, no server)
 
 ```sh

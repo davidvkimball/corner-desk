@@ -40,6 +40,11 @@
   .who { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); display: block; }
   .empty { color: var(--dim); }
   .status { color: var(--dim); min-height: 1.4em; margin: 8px 0 0; }
+  details.read { margin: 8px 0 0; font-size: 14px; color: var(--dim); }
+  details.read summary { cursor: pointer; }
+  details.read summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  details.read li { padding: 6px 0; }
+  details.read .who { display: inline; margin-right: 8px; }
 </style>
 </head>
 <body>
@@ -80,21 +85,32 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+  // What the writer pulled from Meko before its first draft, and which agent taught it.
+  function readFirst(context, open) {
+    if (!context || !context.length) return '<details class="read"><summary>The writer found nothing in Meko yet.</summary></details>';
+    const counts = {};
+    for (const h of context) counts[h.agentId] = (counts[h.agentId] || 0) + 1;
+    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer' };
+    const summary = Object.entries(counts).map(([a, n]) => `${n} ${label[a] || 'from ' + a}`).join(', ');
+    return `<details class="read"${open ? ' open' : ''}><summary>Writer read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
+  }
+
   function render(s) {
     $('biz').textContent = s.business.name.toLowerCase();
     if (s.weeks.length) {
       $('weeks').innerHTML = s.weeks.map((w) => `<div class="tile ${w.rejections ? 'hot' : 'cool'}"><span class="n">${w.rejections}</span><span class="l">week ${w.week}<br>${esc(w.goal)}</span></div>`).join('');
       const last = s.weeks[s.weeks.length - 1];
       $('posts-title').textContent = `week ${last.week}'s posts`;
-      $('posts').innerHTML = last.posts.map((p) => `
+      $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
           <span class="drafts ${p.drafts === 1 ? 'first' : ''}">${p.drafts === 1 ? 'right first time' : `${p.drafts} drafts`}</span></div>
           <p class="text">${esc(p.draft)}</p>
+          ${readFirst(p.context, i === 0)}
           ${p.error ? `<p class="warn">Stopped early: ${esc(p.error)}</p>` : ''}
           ${p.problems.length ? `<p class="warn">Reviewer still objects: ${esc(p.problems.join(' '))}</p>` : ''}
         </div>`).join('');
-      $('result').topic.innerHTML = last.posts.map((p) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
+      $('result').topic.innerHTML = last.posts.map((p, i) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
     }
     if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}</span>${esc(l.text)}</li>`).join('');
     if (s.results.length) $('results').innerHTML = s.results.map((r) => `<li><span class="who">owner</span>${esc(r.topic)}: ${esc(r.outcome)}</li>`).join('');
