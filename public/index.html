@@ -133,7 +133,9 @@
     }
   });
 
-  call('/api/state').then(render).catch(() => {});
+  const initial = /*STATE*/null;
+  if (initial) render(initial);
+  else call('/api/state').then(render).catch(() => {});
 </script>
 </body>
 </html>

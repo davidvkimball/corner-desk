@@ -17,11 +17,14 @@ Week 1: Reviewer rejections: 3   (three lessons saved to Meko)
 Week 2: Reviewer rejections: 0   (the writer read them first)
 ```
 
+![Dashboard after two weeks](docs/dashboard.png)
+
 ## Try it offline (no keys, no server)
 
 ```sh
 pnpm install
-pnpm demo      # two weeks for Alder Street Bakery on an in-memory Meko with a scripted model
+pnpm start:demo  # dashboard at http://127.0.0.1:4600 on an in-memory Meko with a scripted model
+pnpm demo      # the same two weeks for Alder Street Bakery, in the terminal
 pnpm test
 pnpm typecheck
 ```
@@ -32,7 +35,7 @@ pnpm typecheck
 2. `export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...`
 3. `node scripts/week.ts plan "fill the Saturday rush"`
 4. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`
-5. Run `plan` again and watch the plan change and the rejections fall. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
+5. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
 
 Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default the business name), `CLAUDE_MODEL` (default `claude-sonnet-5-5`), `BUSINESS` (a JSON file shaped like `SAMPLE_BUSINESS` in `src/offline.ts`).
 
@@ -41,6 +44,7 @@ Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default
 - `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token), and `MemoryMeko`, an in-memory stand-in with the same interface.
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
 - `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`.
+- `src/server.ts` and `public/index.html`: the dashboard (node:http, one page, no framework).
 - `src/offline.ts`: a scripted model for the demo and tests. It writes like a careless new hire and only stops when a lesson in memory tells it to, so any learning in the demo has to come through the store.
 
 ## License

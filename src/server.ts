@@ -30,7 +30,9 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (req.method === 'GET' && url.pathname === '/') {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+        // The current state goes into the page, so it renders at once (escaped so it cannot close the script tag).
+        const inline = JSON.stringify(state).replace(/</g, '\\u003c');
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page.replace('/*STATE*/null', () => inline));
       } else if (req.method === 'GET' && url.pathname === '/api/state') {
         json(res, 200, state);
       } else if (req.method === 'POST' && url.pathname === '/api/week') {
