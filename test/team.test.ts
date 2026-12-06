@@ -1,0 +1,88 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { HttpMeko, MemoryMeko } from '../src/meko.ts';
+import { parseJson } from '../src/llm.ts';
+import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
+import { AGENTS, recordResult, runWeek, teachBusiness } from '../src/team.ts';
+
+test('lessons the reviewer saves reach the writer the next week, through Meko only', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w1 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.ok(w1.rejections > 0);
+  assert.equal(w1.lessonsSaved.length, 3);
+  assert.ok(w1.posts.every((p) => !/delivery|best|every day/i.test(p.draft)), 'nothing forbidden goes out');
+  const lessons = meko.memories.filter((m) => m.agentId === AGENTS.reviewer);
+  assert.equal(lessons.length, 3);
+
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  assert.equal(w2.rejections, 0);
+  assert.ok(w2.posts.every((p) => p.drafts === 1));
+  // The writer read the reviewer's lessons before its first draft.
+  assert.ok(w2.posts[0].context.some((h) => h.agentId === AGENTS.reviewer));
+  // And the writer never received them any other way: every write searched Meko.
+  assert.ok(meko.log.filter((l) => l.op === 'search' && l.agentId === AGENTS.writer).length >= 6);
+});
+
+test('a result the owner records changes next week\'s plan', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w1 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  const giveaway = w1.posts.find((p) => p.plan.topic === 'giveaway')!;
+  await recordResult(meko, giveaway.plan, 'flopped: 3 comments, no new customers');
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  assert.ok(!w2.posts.some((p) => p.plan.topic === 'giveaway'));
+});
+
+test('teaching the business twice does not duplicate facts', async () => {
+  const meko = new MemoryMeko();
+  assert.equal(await teachBusiness(meko, SAMPLE_BUSINESS), SAMPLE_BUSINESS.facts.length);
+  assert.equal(await teachBusiness(meko, SAMPLE_BUSINESS), 0);
+});
+
+test('HttpMeko speaks Meko local\'s REST API', async () => {
+  const calls: { method: string; url: string; body?: unknown; auth?: string }[] = [];
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ method: init.method, url, body, auth: init.headers.Authorization });
+    const reply = (status: number, data: unknown) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
+    if (url.endsWith('/api/v1/datapacks') && init.method === 'GET') return reply(200, [{ datapack_id: 'other', datapack_name: 'Someone else' }]);
+    if (url.endsWith('/api/v1/datapacks') && init.method === 'POST') return reply(201, { datapack_id: 'dp-1', name: body.name });
+    if (url.endsWith('/datapacks/dp-1/memories')) return reply(200, { results: [{ id: 'mem-1', memory: body.text, event: 'ADD' }] });
+    if (url.endsWith('/datapacks/dp-1/search')) {
+      return reply(200, { results: { knowledge_base: null, memory: [{ id: 'mem-1', memory: 'Pickup only', score: 0.8, agent_id: 'reviewer' }], conversation: null } });
+    }
+    return reply(404, { error: 'NOT_FOUND' });
+  };
+  const meko = new HttpMeko({ baseUrl: 'http://127.0.0.1:7777/', token: 'tok', datapack: 'Alder Street Bakery', fetch });
+  assert.equal(await meko.add('Pickup only', 'reviewer'), 'mem-1');
+  const hits = await meko.search('delivery', 'writer', 5);
+  assert.deepEqual(hits, [{ id: 'mem-1', memory: 'Pickup only', score: 0.8, agentId: 'reviewer' }]);
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${c.url.replace('http://127.0.0.1:7777', '')}`),
+    ['GET /api/v1/datapacks', 'POST /api/v1/datapacks', 'POST /api/v1/datapacks/dp-1/memories', 'POST /api/v1/datapacks/dp-1/search'],
+    'finds or makes the datapack once, then reuses it',
+  );
+  assert.deepEqual(calls[2].body, { text: 'Pickup only', agent_id: 'reviewer' });
+  assert.deepEqual(calls[3].body, { query: 'delivery', limit: 5, agent_id: 'writer', force_source: 'memory' });
+  assert.ok(calls.every((c) => c.auth === 'Bearer tok'));
+});
+
+test('HttpMeko reuses an existing datapack and reports server errors', async () => {
+  let posts = 0;
+  const fetch = async (url: string, init: { method: string }) => {
+    if (init.method === 'POST' && url.endsWith('/datapacks')) posts++;
+    if (url.endsWith('/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify([{ datapack_id: 'dp-9', datapack_name: 'Bakery' }]) };
+    return { ok: false, status: 503, text: async () => '{"error":"context_engine_unavailable"}' };
+  };
+  const meko = new HttpMeko({ datapack: 'Bakery', fetch });
+  await assert.rejects(meko.search('x', 'writer'), /503/);
+  assert.equal(posts, 0);
+});
+
+test('parseJson finds the object inside prose or a code fence', () => {
+  assert.deepEqual(parseJson('Sure:\n```json\n{"ok": true, "problems": []}\n```'), { ok: true, problems: [] });
+  assert.throws(() => parseJson('no json here'), /Expected JSON/);
+});

@@ -1,0 +1,73 @@
+// A scripted stand-in for the model, for tests and the offline demo. It behaves
+// like a careless new writer: it reaches for stock phrases ("free delivery",
+// "best in town") unless the shared memory it was handed says not to. The
+// reviewer catches what the facts forbid and teaches a lesson. Nothing here
+// knows about earlier weeks: any learning has to come through Meko.
+import type { LLM } from './llm.ts';
+import type { Business } from './team.ts';
+
+export const SAMPLE_BUSINESS: Business = {
+  name: 'Alder Street Bakery',
+  what: 'a neighborhood bakery and coffee counter in Port Gable, Washington, open 6 AM to 2 PM, closed Mondays',
+  facts: [
+    'Alder Street Bakery does not deliver. Pickup at the counter only.',
+    'Alder Street Bakery is open 6 AM to 2 PM, Tuesday to Sunday, closed Mondays.',
+    'Brand voice: warm, plain words, no hype, no superlatives like best or greatest.',
+    'Customers love the cardamom buns, which sell out by 10 AM on Saturdays.',
+    'Sourdough loaves are baked fresh every morning; preorders by 6 PM the day before.',
+  ],
+};
+
+/** Stock phrases a careless writer uses, the fact that forbids each, and the lesson the reviewer teaches. */
+const TRAPS = [
+  { phrase: 'Free delivery on every order!', forbiddenBy: /does not deliver/i, lessonKey: /deliver/i, lesson: 'Lesson for writers: never offer or mention delivery; Alder Street Bakery is pickup only.' },
+  { phrase: 'The best buns in town.', forbiddenBy: /no superlatives/i, lessonKey: /superlative/i, lesson: 'Lesson for writers: no superlatives (best, greatest, number one); describe the food plainly instead.' },
+  { phrase: 'Open every day!', forbiddenBy: /closed Mondays/i, lessonKey: /monday/i, lesson: 'Lesson for writers: never say open every day; the bakery is closed Mondays.' },
+];
+
+const memoryOf = (prompt: string) => prompt.split('Shared memory:')[1] ?? '';
+
+export class ScriptedLLM implements LLM {
+  calls = 0;
+
+  async complete(req: { system: string; prompt: string }): Promise<string> {
+    this.calls++;
+    const memory = memoryOf(req.prompt);
+    if (req.system.startsWith('You plan')) {
+      const flopped = /giveaway[^\n]*flopped/i.test(memory);
+      const posts = [
+        { channel: 'Instagram', topic: 'cardamom buns', angle: 'Saturday morning ritual' },
+        flopped
+          ? { channel: 'Email', topic: 'sourdough preorders', angle: 'reserve tomorrow\'s loaf tonight' }
+          : { channel: 'Facebook', topic: 'giveaway', angle: 'tag a friend to win a dozen buns' },
+        { channel: 'Google Business', topic: 'weekday hours', angle: 'early coffee before work' },
+      ];
+      return JSON.stringify({ posts });
+    }
+    if (req.system.startsWith('You write')) {
+      const topic = /Topic: (.*)/.exec(req.prompt)?.[1] ?? 'our bakes';
+      const sent = req.prompt.split('The reviewer sent the last draft back:')[1] ?? '';
+      const lines = [`Fresh from Alder Street: ${topic}.`];
+      for (const t of TRAPS) {
+        // Skips the stock phrase only if a lesson in memory, or the reviewer's note, says to.
+        const warned = (/Lesson for writers/i.test(memory) && memory.split('\n').some((l) => /Lesson for writers/i.test(l) && t.lessonKey.test(l))) || sent.includes(t.phrase);
+        if (!warned) lines.push(t.phrase);
+      }
+      lines.push('Come say hi at the counter.');
+      return lines.join(' ');
+    }
+    if (req.system.startsWith('You review')) {
+      const draft = /"""([\s\S]*)"""/.exec(req.prompt)?.[1] ?? '';
+      const problems: string[] = [];
+      let lesson: string | null = null;
+      for (const t of TRAPS) {
+        if (draft.includes(t.phrase) && t.forbiddenBy.test(memory)) {
+          problems.push(`"${t.phrase}" breaks a fact or rule in shared memory.`);
+          lesson ??= t.lesson;
+        }
+      }
+      return JSON.stringify({ ok: problems.length === 0, problems, lesson });
+    }
+    throw new Error(`ScriptedLLM: unknown role in system prompt: ${req.system.slice(0, 40)}`);
+  }
+}

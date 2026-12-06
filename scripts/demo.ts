@@ -1,0 +1,39 @@
+// Offline demo: two weeks of the team on an in-memory Meko with a scripted
+// model, no keys, no server. Shows the reviewer's lessons reaching the writer
+// through shared memory, and the owner's results changing the plan.
+//
+//   pnpm demo
+import { MemoryMeko } from '../src/meko.ts';
+import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
+import { recordResult, runWeek, teachBusiness, type WeekReport } from '../src/team.ts';
+
+const meko = new MemoryMeko();
+const llm = new ScriptedLLM();
+const business = SAMPLE_BUSINESS;
+
+console.log(`${business.name}: teaching the team ${await teachBusiness(meko, business)} facts.\n`);
+
+const show = (r: WeekReport) => {
+  console.log(`Week ${r.week}: ${r.goal}`);
+  for (const p of r.posts) {
+    console.log(`  ${p.plan.channel}, ${p.plan.topic}: ${p.drafts} draft${p.drafts === 1 ? '' : 's'}`);
+    console.log(`    "${p.draft}"`);
+  }
+  console.log(`  Reviewer rejections: ${r.rejections}`);
+  for (const l of r.lessonsSaved) console.log(`  Saved to Meko by the reviewer: ${l}`);
+  console.log();
+};
+
+const week1 = await runWeek(llm, meko, business, 'fill the Saturday rush', 1);
+show(week1);
+
+const giveaway = week1.posts.find((p) => p.plan.topic === 'giveaway');
+if (giveaway) {
+  await recordResult(meko, giveaway.plan, 'flopped: 3 comments, no new customers');
+  console.log('Owner: the giveaway flopped (saved to Meko).\n');
+}
+
+const week2 = await runWeek(llm, meko, business, 'fill the Saturday rush', 2);
+show(week2);
+
+console.log(`Rejections fell from ${week1.rejections} to ${week2.rejections}. ${meko.memories.length} shared memories, ${llm.calls} model calls.`);

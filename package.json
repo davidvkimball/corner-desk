@@ -1,0 +1,21 @@
+{
+  "name": "corner-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Corner Desk: a small-business marketing team of AI agents that learn from each other through shared Meko memory.",
+  "license": "MIT",
+  "scripts": {
+    "demo": "node scripts/demo.ts",
+    "week": "node scripts/week.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
