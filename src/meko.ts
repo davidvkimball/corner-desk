@@ -25,6 +25,8 @@ export interface ContextStore {
   conversation?(agentId: string, title: string, sessionId: string): Promise<string>;
   /** Record one decision (a turn) in that conversation. Record it after the memories it saved. */
   turn?(conversationId: string, agentId: string, turn: Turn): Promise<void>;
+  /** Keep a file in the datapack (each week's posts); returns its SHA-256. */
+  artifact?(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string>;
 }
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
@@ -149,6 +151,19 @@ export class HttpMeko implements ContextStore {
     return r.id;
   }
 
+  async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
+    const datapack_id = await this.datapack();
+    const r = await this.tool<{ content_hash?: string }>('artifact_put', {
+      filename: file.filename,
+      content_base64: Buffer.from(file.content, 'utf8').toString('base64'),
+      content_type: file.contentType,
+      conversation_id: conversationId,
+      agent_id: agentId,
+      datapack_id,
+    });
+    return r.content_hash ?? '';
+  }
+
   async turn(conversationId: string, agentId: string, turn: Turn): Promise<void> {
     const datapack_id = await this.datapack();
     await this.tool('conversation_add_message', { conversation_id: conversationId, agent_id: agentId, input: turn.input, output: turn.output, ...(turn.reasoning ? { reasoning: turn.reasoning } : {}), datapack_id });
@@ -160,6 +175,12 @@ export class MemoryMeko implements ContextStore {
   readonly memories: { id: string; memory: string; agentId: string }[] = [];
   readonly log: { op: 'add' | 'search'; agentId: string; text: string; conversationId?: string }[] = [];
   readonly conversations: { id: string; agentId: string; title: string; turns: Turn[] }[] = [];
+  readonly artifacts: { filename: string; content: string; agentId: string; conversationId: string }[] = [];
+
+  async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
+    this.artifacts.push({ filename: file.filename, content: file.content, agentId, conversationId });
+    return `a${this.artifacts.length}`;
+  }
 
   async conversation(agentId: string, title: string): Promise<string> {
     const id = `c${this.conversations.length + 1}`;

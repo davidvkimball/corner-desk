@@ -149,6 +149,11 @@ test('each agent\'s decisions are recorded as turns in its own Meko conversation
   // Searches and lessons carry the agent's conversation id, so Meko ties them to the turn.
   assert.ok(meko.log.filter((l) => l.agentId === 'writer').every((l) => l.conversationId === w.conversations?.writer));
   assert.ok(meko.log.filter((l) => l.op === 'add' && l.agentId === 'reviewer').every((l) => l.conversationId === w.conversations?.reviewer));
+  // The week's posts are kept as an artifact on the planner's conversation.
+  assert.equal(meko.artifacts.length, 1);
+  assert.equal(meko.artifacts[0].filename, 'week-1-posts.md');
+  assert.equal(meko.artifacts[0].conversationId, w.conversations?.planner);
+  assert.ok(w.posts.every((p) => meko.artifacts[0].content.includes(p.draft)));
 });
 
 test('a failing decision trace does not stop the week', async () => {
@@ -178,6 +183,11 @@ test('HttpMeko records conversations through Meko\'s MCP endpoint', async () => 
   const meko = new HttpMeko({ datapack: 'Bakery', fetch });
   assert.equal(await meko.conversation('writer', 'Week 1 (writer)', 'sess-1'), 'conv-1');
   await meko.turn('conv-1', 'writer', { input: 'Topic: rye', output: 'Rye is back.', reasoning: 'Read 2 memories.' });
+  await meko.artifact({ filename: 'week-1-posts.md', content: '# Week 1', contentType: 'text/markdown' }, 'planner', 'conv-1');
+  const put = calls.at(-1)!;
+  assert.equal(put.body.params.name, 'artifact_put');
+  assert.equal(Buffer.from(put.body.params.arguments.content_base64, 'base64').toString(), '# Week 1');
+  assert.equal(put.body.params.arguments.conversation_id, 'conv-1');
   const [create, add] = calls.filter((c) => c.url.endsWith('/mcp'));
   assert.equal(create.accept, 'application/json, text/event-stream');
   assert.deepEqual(create.body.params, { name: 'conversation_create', arguments: { agent_id: 'writer', title: 'Week 1 (writer)', session_id: 'sess-1', datapack_id: 'dp-1' } });

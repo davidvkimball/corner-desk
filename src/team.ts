@@ -49,6 +49,8 @@ export interface WeekReport {
   lessonsSaved: string[];
   /** Meko conversation ids, one per agent this week, when the store keeps conversations. */
   conversations?: Partial<Record<Agent, string>>;
+  /** The week's posts, kept in Meko as a Markdown artifact (its SHA-256). */
+  artifact?: string;
   /** Set when recording the decision trace failed; the week itself still ran. */
   traceError?: string;
 }
@@ -199,7 +201,17 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
     }
     results.push({ plan: p, draft, drafts, problems, context: first, ...(error ? { error } : {}) });
   }
-  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(traceError ? { traceError } : {}) };
+  let artifact: string | undefined;
+  if (meko.artifact && conv.planner) {
+    const md = [`# ${business.name}, week ${week}: ${goal}`, '', `Reviewer rejections: ${rejections}`, '']
+      .concat(results.flatMap((r) => [`## ${r.plan.channel}: ${r.plan.topic}`, '', `Angle: ${r.plan.angle}. Drafts: ${r.drafts}.${r.problems.length ? ` Reviewer still objects: ${r.problems.join(' ')}` : ''}`, '', r.draft, '']))
+      .concat(lessonsSaved.length ? ['## New lessons', '', ...lessonsSaved.map((l) => `- ${l}`), ''] : [])
+      .join('\n');
+    await traced(async () => {
+      artifact = await meko.artifact!({ filename: `week-${week}-posts.md`, content: md, contentType: 'text/markdown' }, AGENTS.planner, conv.planner!);
+    });
+  }
+  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}) };
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */
