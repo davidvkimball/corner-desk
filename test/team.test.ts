@@ -47,14 +47,15 @@ test('HttpMeko speaks Meko local\'s REST API', async () => {
   const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ method: init.method, url, body, auth: init.headers.Authorization });
-    const reply = (status: number, data: unknown) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
+    // Meko local wraps every REST reply: {data} on success, {error: {code, message}} on failure.
+    const reply = (status: number, data: unknown) => ({ ok: status < 400, status, text: async () => JSON.stringify(status < 400 ? { data } : { error: data }) });
     if (url.endsWith('/api/v1/datapacks') && init.method === 'GET') return reply(200, [{ datapack_id: 'other', datapack_name: 'Someone else' }]);
     if (url.endsWith('/api/v1/datapacks') && init.method === 'POST') return reply(201, { datapack_id: 'dp-1', name: body.name });
     if (url.endsWith('/datapacks/dp-1/memories')) return reply(200, { results: [{ id: 'mem-1', memory: body.text, event: 'ADD' }] });
     if (url.endsWith('/datapacks/dp-1/search')) {
       return reply(200, { results: { knowledge_base: null, memory: [{ id: 'mem-1', memory: 'Pickup only', score: 0.8, agent_id: 'reviewer' }], conversation: null } });
     }
-    return reply(404, { error: 'NOT_FOUND' });
+    return reply(404, { code: 'NOT_FOUND', message: 'no route' });
   };
   const meko = new HttpMeko({ baseUrl: 'http://127.0.0.1:7777/', token: 'tok', datapack: 'Alder Street Bakery', fetch });
   assert.equal(await meko.add('Pickup only', 'reviewer'), 'mem-1');
@@ -75,10 +76,10 @@ test('HttpMeko reuses an existing datapack and reports server errors', async () 
   const fetch = async (url: string, init: { method: string }) => {
     if (init.method === 'POST' && url.endsWith('/datapacks')) posts++;
     if (url.endsWith('/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify([{ datapack_id: 'dp-9', datapack_name: 'Bakery' }]) };
-    return { ok: false, status: 503, text: async () => '{"error":"context_engine_unavailable"}' };
+    return { ok: false, status: 503, text: async () => '{"error":{"code":"CONTEXT_ENGINE_UNAVAILABLE","message":"the context engine is starting"}}' };
   };
   const meko = new HttpMeko({ datapack: 'Bakery', fetch });
-  await assert.rejects(meko.search('x', 'writer'), /503/);
+  await assert.rejects(meko.search('x', 'writer'), /503.*CONTEXT_ENGINE_UNAVAILABLE/);
   assert.equal(posts, 0);
 });
 

@@ -23,6 +23,7 @@ type Fetch = (url: string, init: { method: string; headers: Record<string, strin
  * REST client for Meko local (docs: src/meko/docs/api.md in github.com/yugabyte/meko).
  * Routes: GET/POST /api/v1/datapacks, POST /api/v1/datapacks/:id/memories {text, agent_id},
  * POST /api/v1/datapacks/:id/search {query, limit, agent_id, force_source}. Auth: Bearer `meko token`.
+ * Replies come wrapped as {data} or {error: {code, message}} (see internal/rest in the Meko repo).
  */
 export class HttpMeko implements ContextStore {
   private datapackId: string | undefined;
@@ -43,8 +44,19 @@ export class HttpMeko implements ContextStore {
     if (this.opts.token) headers.Authorization = `Bearer ${this.opts.token}`;
     const res = await f(`${this.base}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await res.text();
-    if (!res.ok) throw new Error(`Meko ${method} ${path} failed (${res.status}): ${text.slice(0, 300)}`);
-    return (text ? JSON.parse(text) : undefined) as T;
+    // Meko's REST replies are an envelope, {data} or {error: {code, message}}.
+    let parsed: unknown;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = undefined;
+    }
+    const envelope = parsed && typeof parsed === 'object' && !Array.isArray(parsed) && ('data' in parsed || 'error' in parsed) ? (parsed as { data?: unknown; error?: { code?: string; message?: string } | null }) : undefined;
+    if (!res.ok || envelope?.error) {
+      const why = envelope?.error ? `${envelope.error.code ?? ''} ${envelope.error.message ?? ''}`.trim() : text.slice(0, 300);
+      throw new Error(`Meko ${method} ${path} failed (${res.status}): ${why}`);
+    }
+    return (envelope ? envelope.data : parsed) as T;
   }
 
   /** Find the team's datapack by name, or make it. */
