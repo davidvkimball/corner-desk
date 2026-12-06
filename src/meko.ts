@@ -1,6 +1,6 @@
 // Meko is the team's shared context layer: every agent writes what it learns
 // and searches before it acts. Two clients with one interface:
-// - HttpMeko talks to a local Meko server (`meko` single binary) over its REST API.
+// - HttpMeko talks to a local Meko server (`meko start`) over its REST API.
 // - MemoryMeko is an in-memory stand-in for tests and the offline demo.
 
 export interface MemoryHit {
@@ -42,7 +42,13 @@ export class HttpMeko implements ContextStore {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (this.opts.token) headers.Authorization = `Bearer ${this.opts.token}`;
-    const res = await f(`${this.base}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    let res: Awaited<ReturnType<Fetch>>;
+    try {
+      res = await f(`${this.base}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch (e) {
+      const why = e instanceof Error ? ((e.cause as Error | undefined)?.message ?? e.message) : String(e);
+      throw new Error(`Cannot reach Meko at ${this.base} (${why}). Start it with \`meko start\`, and set MEKO_URL if it chose another port.`);
+    }
     const text = await res.text();
     // Meko's REST replies are an envelope, {data} or {error: {code, message}}.
     let parsed: unknown;

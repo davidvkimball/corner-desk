@@ -31,7 +31,7 @@ pnpm typecheck
 
 ## Run it for real (Meko local + Claude)
 
-1. Install and start Meko local (Linux or Apple Silicon Mac): see https://docs.mekodata.ai/quick-start, then run `meko`.
+1. Install and start Meko local (Linux or Apple Silicon Mac): see https://docs.mekodata.ai/quick-start, then run `meko start`. If it reports a port other than 7777, `export MEKO_URL=http://127.0.0.1:<port>`.
 2. `export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...`
 3. `node scripts/week.ts plan "fill the Saturday rush"`
 4. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`

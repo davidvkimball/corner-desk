@@ -1,6 +1,6 @@
 // Real run: the team on a local Meko server with Claude.
 //
-//   meko                                   # start Meko local (github.com/yugabyte/meko)
+//   meko start                             # start Meko local (github.com/yugabyte/meko)
 //   export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...
 //   node scripts/week.ts plan "fill the Saturday rush"
 //   node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"
@@ -31,6 +31,7 @@ if (command === 'plan') {
     console.log(`\n${p.plan.channel}: ${p.plan.topic} (${p.plan.angle}), ${p.drafts} draft${p.drafts === 1 ? '' : 's'}${p.problems.length ? ', STILL HAS PROBLEMS' : ''}`);
     console.log(p.draft);
     if (p.problems.length) console.log(`Reviewer: ${p.problems.join(' ')}`);
+    if (p.error) console.log(`Stopped early: ${p.error}`);
   }
   console.log(`\nReviewer rejections: ${report.rejections}`);
   for (const l of report.lessonsSaved) console.log(`New shared lesson: ${l}`);

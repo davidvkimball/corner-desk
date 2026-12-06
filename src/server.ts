@@ -29,6 +29,12 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
+      if (req.method === 'POST') {
+        // Local tool, but a web page in the same browser could still post here: insist on
+        // JSON (which forces a CORS preflight) and on a local Host and Origin.
+        if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return json(res, 415, { error: 'Send JSON.' });
+        if (!isLocal(req.headers.host) || (req.headers.origin !== undefined && !isLocal(originHost(req.headers.origin)))) return json(res, 403, { error: 'Local requests only.' });
+      }
       if (req.method === 'GET' && url.pathname === '/') {
         // The current state goes into the page, so it renders at once (escaped so it cannot close the script tag).
         const inline = JSON.stringify(state).replace(/</g, '\\u003c');
@@ -63,7 +69,7 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         json(res, 404, { error: 'Not found' });
       }
     } catch (e) {
-      json(res, 500, { error: e instanceof Error ? e.message : String(e) });
+      json(res, e instanceof BadRequest ? 400 : 500, { error: e instanceof Error ? e.message : String(e) });
     }
   });
 }
@@ -74,5 +80,21 @@ async function body(req: IncomingMessage): Promise<unknown> {
     raw += chunk;
     if (raw.length > 100_000) throw new Error('Request too large.');
   }
-  return raw ? JSON.parse(raw) : {};
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new BadRequest('That request body is not valid JSON.');
+  }
 }
+
+class BadRequest extends Error {}
+
+const originHost = (origin: string) => {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return '';
+  }
+};
+
+const isLocal = (host: string | undefined) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host ?? '');

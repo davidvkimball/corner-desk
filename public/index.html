@@ -91,6 +91,7 @@
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
           <span class="drafts ${p.drafts === 1 ? 'first' : ''}">${p.drafts === 1 ? 'right first time' : `${p.drafts} drafts`}</span></div>
           <p class="text">${esc(p.draft)}</p>
+          ${p.error ? `<p class="warn">Stopped early: ${esc(p.error)}</p>` : ''}
           ${p.problems.length ? `<p class="warn">Reviewer still objects: ${esc(p.problems.join(' '))}</p>` : ''}
         </div>`).join('');
       $('result').topic.innerHTML = last.posts.map((p) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');

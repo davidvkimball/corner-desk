@@ -34,3 +34,17 @@ test('dashboard API: run a week, record a result, run again', async () => {
     app.close();
   }
 });
+
+test('dashboard API refuses cross-site and non-JSON posts, and bad JSON is a 400', async () => {
+  const app = createApp({ meko: new MemoryMeko(), llm: new ScriptedLLM(), business: SAMPLE_BUSINESS });
+  await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await fetch(base + '/api/week', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })).status, 415);
+    assert.equal((await fetch(base + '/api/week', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}' })).status, 403);
+    assert.equal((await fetch(base + '/api/week', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'null' }, body: '{}' })).status, 403);
+    assert.equal((await fetch(base + '/api/result', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{nope' })).status, 400);
+  } finally {
+    app.close();
+  }
+});

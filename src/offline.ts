@@ -57,7 +57,7 @@ export class ScriptedLLM implements LLM {
       return lines.join(' ');
     }
     if (req.system.startsWith('You review')) {
-      const draft = /"""([\s\S]*)"""/.exec(req.prompt)?.[1] ?? '';
+      const draft = /<draft>\n([\s\S]*)\n<\/draft>/.exec(req.prompt)?.[1] ?? '';
       const problems: string[] = [];
       let lesson: string | null = null;
       for (const t of TRAPS) {

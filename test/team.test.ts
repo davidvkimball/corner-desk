@@ -87,3 +87,48 @@ test('parseJson finds the object inside prose or a code fence', () => {
   assert.deepEqual(parseJson('Sure:\n```json\n{"ok": true, "problems": []}\n```'), { ok: true, problems: [] });
   assert.throws(() => parseJson('no json here'), /Expected JSON/);
 });
+
+test('strict review parsing: only ok === true passes, and "none" is not a lesson', async () => {
+  const { toReview, toPosts } = await import('../src/team.ts');
+  assert.equal(toReview({ ok: 'false', problems: 'Mentions delivery.' }).ok, false);
+  assert.deepEqual(toReview({ ok: 'false', problems: 'Mentions delivery.' }).problems, ['Mentions delivery.']);
+  assert.equal(toReview({ ok: true, lesson: 'none' }).lesson, undefined);
+  assert.equal(toReview({ ok: false, lesson: 'Do not do that.' }).lesson, undefined);
+  assert.equal(toReview({ ok: false, lesson: 'Lesson for writers: no hype.' }).lesson, 'Lesson for writers: no hype.');
+  assert.deepEqual(toPosts([{ channel: 'Email', topic: 'Rye', angle: 'new' }, { channel: 'Email' }, null, 'x']), [{ channel: 'Email', topic: 'Rye', angle: 'new' }]);
+  assert.deepEqual(toPosts(undefined), []);
+});
+
+test('one failing post does not lose the week, and the planner retries a bad reply once', async () => {
+  const inner = new ScriptedLLM();
+  let plans = 0;
+  let writes = 0;
+  const llm = {
+    async complete(req: { system: string; prompt: string; maxTokens?: number }) {
+      if (/You plan/.test(req.system) && plans++ === 0) return 'Sorry, here is my plan in prose.';
+      if (/You write/.test(req.system) && writes++ === 0) throw new Error('overloaded');
+      return inner.complete(req);
+    },
+  };
+  const meko = new MemoryMeko();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.equal(plans, 2);
+  assert.equal(w.posts.length, 3);
+  assert.equal(w.posts[0].error, 'overloaded');
+  assert.ok(w.posts.slice(1).every((p) => !p.error && p.draft));
+});
+
+test('a lesson already in Meko is not saved twice across weeks', async () => {
+  const meko = new MemoryMeko();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  await meko.add('Lesson for writers: never offer or mention delivery; Alder Street Bakery is pickup only.', AGENTS.reviewer);
+  const w = await runWeek(new ScriptedLLM(), meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.ok(!w.lessonsSaved.some((l) => /deliver/i.test(l)));
+  assert.equal(meko.memories.filter((m) => /deliver/i.test(m.memory) && m.agentId === AGENTS.reviewer).length, 1);
+});
+
+test('Meko unreachable: the error says to run meko start', async () => {
+  const meko = new HttpMeko({ datapack: 'x', fetch: async () => { throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:7777') }); } });
+  await assert.rejects(meko.search('q', 'writer'), /ECONNREFUSED.*meko start/);
+});
