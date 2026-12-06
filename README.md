@@ -4,7 +4,7 @@ A marketing team of AI agents for one small business, a planner, a writer and a 
 
 The agents never pass notes to each other. Everything one of them learns goes into the business's Meko datapack, and every agent searches Meko before it acts:
 
-- The **owner** teaches the business once: hours, what it does not offer, brand voice, best sellers.
+- The **owner** teaches the business once: hours, what it does not offer, brand voice, best sellers, and the menu with prices (in Meko's knowledge base).
 - The **planner** reads what worked and what flopped before planning the week's posts.
 - The **writer** reads the facts and every lesson the reviewer has saved before drafting.
 - The **reviewer** checks each draft against the facts. When it catches a mistake a writer could repeat ("never offer delivery, we are pickup only"), it saves a one-line lesson to Meko.
@@ -40,6 +40,10 @@ pnpm typecheck
 5. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
 
 Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default the business name), `CLAUDE_MODEL` (default `claude-sonnet-5-5`), `BUSINESS` (a JSON file shaped like `SAMPLE_BUSINESS` in `src/offline.ts`).
+
+## The menu, in Meko's knowledge base
+
+The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. If the upload fails, the team carries on with the facts alone.
 
 ## Decision traces in Meko
 

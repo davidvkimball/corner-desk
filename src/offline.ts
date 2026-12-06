@@ -16,6 +16,26 @@ export const SAMPLE_BUSINESS: Business = {
     'Customers love the cardamom buns, which sell out by 10 AM on Saturdays.',
     'Sourdough loaves are baked fresh every morning; preorders by 6 PM the day before.',
   ],
+  menu: [
+    '# Alder Street Bakery menu',
+    '',
+    '## Pastries',
+    '',
+    '- Cardamom bun: $4.50',
+    '- Morning bun: $4.25',
+    '- Almond croissant: $5.00',
+    '',
+    '## Bread',
+    '',
+    '- Country sourdough loaf: $9.00 (preorder by 6 PM the day before)',
+    '- Seeded rye loaf: $10.00',
+    '',
+    '## Coffee',
+    '',
+    '- Drip coffee: $3.00',
+    '- Latte: $4.75',
+    '',
+  ].join('\n'),
 };
 
 /** Stock phrases a careless writer uses, the fact that forbids each, and the lesson the reviewer teaches. */
@@ -48,6 +68,10 @@ export class ScriptedLLM implements LLM {
       const topic = /Topic: (.*)/.exec(req.prompt)?.[1] ?? 'our bakes';
       const sent = req.prompt.split('The reviewer sent the last draft back:')[1] ?? '';
       const lines = [`Fresh from Alder Street: ${topic}.`];
+      // A price only when the menu in Meko's knowledge base gives one: never guessed.
+      const word = topic.split(' ')[0];
+      const price = new RegExp(`([A-Za-z ]*\\b${word}\\b[A-Za-z ]*): (\\$\\d+\\.\\d\\d)`, 'i').exec(memory.split('\n').filter((l) => l.startsWith('- (knowledge)')).join('\n'));
+      if (price) lines.push(`${price[1].trim()}, ${price[2]}.`);
       for (const t of TRAPS) {
         // Skips the stock phrase only if a lesson in memory, or the reviewer's note, says to.
         const warned = (/Lesson for writers/i.test(memory) && memory.split('\n').some((l) => /Lesson for writers/i.test(l) && t.lessonKey.test(l))) || sent.includes(t.phrase);

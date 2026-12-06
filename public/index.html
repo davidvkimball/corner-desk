@@ -90,7 +90,7 @@
     if (!context || !context.length) return '<details class="read"><summary>The writer found nothing in Meko yet.</summary></details>';
     const counts = {};
     for (const h of context) counts[h.agentId] = (counts[h.agentId] || 0) + 1;
-    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer' };
+    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)' };
     const summary = Object.entries(counts).map(([a, n]) => `${n} ${label[a] || 'from ' + a}`).join(', ');
     return `<details class="read"${open ? ' open' : ''}><summary>Writer read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
   }

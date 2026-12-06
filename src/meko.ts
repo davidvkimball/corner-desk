@@ -25,6 +25,10 @@ export interface ContextStore {
   conversation?(agentId: string, title: string, sessionId: string): Promise<string>;
   /** Record one decision (a turn) in that conversation. Record it after the memories it saved. */
   turn?(conversationId: string, agentId: string, turn: Turn): Promise<void>;
+  /** Put a document (the owner's menu) in the datapack's knowledge base. Same bytes twice are kept once. */
+  addKnowledge?(file: { filename: string; content: string }): Promise<void>;
+  /** Knowledge-base passages, most relevant first, as hits from agent "knowledge". */
+  knowledge?(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
   /** Keep a file in the datapack (each week's posts); returns its SHA-256. */
   artifact?(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string>;
 }
@@ -39,9 +43,9 @@ type Fetch = (url: string, init: { method: string; headers: Record<string, strin
  */
 export class HttpMeko implements ContextStore {
   private datapackId: string | undefined;
-  private opts: { baseUrl?: string; token?: string; datapack: string; fetch?: Fetch };
+  private opts: { baseUrl?: string; token?: string; datapack: string; fetch?: Fetch; knowledgeDir?: string };
 
-  constructor(opts: { baseUrl?: string; token?: string; datapack: string; fetch?: Fetch }) {
+  constructor(opts: { baseUrl?: string; token?: string; datapack: string; fetch?: Fetch; knowledgeDir?: string }) {
     this.opts = opts;
   }
 
@@ -151,6 +155,32 @@ export class HttpMeko implements ContextStore {
     return r.id;
   }
 
+  /**
+   * Meko local reads a knowledge file from a path on this machine (knowledgebase_upload_file), so
+   * the document is written under .corner-desk/knowledge first. Needs MEKO_TOKEN and a Meko that
+   * runs on this computer as the same user. Indexing runs in the background.
+   */
+  async addKnowledge(file: { filename: string; content: string }): Promise<void> {
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    const { join, resolve } = await import('node:path');
+    const dir = resolve(this.opts.knowledgeDir ?? '.corner-desk/knowledge');
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, file.filename.replace(/[^\w.-]/g, '_'));
+    writeFileSync(path, file.content);
+    const datapack_id = await this.datapack();
+    await this.tool('knowledgebase_upload_file', { path, conversation_id: 'corner-desk-owner', agent_id: 'owner', datapack_id });
+  }
+
+  async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
+    const id = await this.datapack();
+    const r = await this.call<{ results?: { knowledge_base?: { id: string; chunk_text: string; rerank_score?: number; distance?: number }[] | null } }>(
+      'POST',
+      `/datapacks/${id}/search`,
+      { query, limit, agent_id: agentId, force_source: 'knowledge_base', ...(conversationId ? { conversation_id: conversationId } : {}) },
+    );
+    return (r.results?.knowledge_base ?? []).slice(0, limit).map((k) => ({ id: `kb:${k.id}`, memory: k.chunk_text, score: k.rerank_score ?? 1 - (k.distance ?? 1), agentId: 'knowledge' }));
+  }
+
   async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
     const datapack_id = await this.datapack();
     const r = await this.tool<{ content_hash?: string }>('artifact_put', {
@@ -176,6 +206,27 @@ export class MemoryMeko implements ContextStore {
   readonly log: { op: 'add' | 'search'; agentId: string; text: string; conversationId?: string }[] = [];
   readonly conversations: { id: string; agentId: string; title: string; turns: Turn[] }[] = [];
   readonly artifacts: { filename: string; content: string; agentId: string; conversationId: string }[] = [];
+  /** Knowledge passages: one per Markdown section, as Meko chunks a .md file. */
+  readonly passages: { id: string; text: string; file: string }[] = [];
+
+  async addKnowledge(file: { filename: string; content: string }): Promise<void> {
+    if (this.passages.some((p) => p.file === file.filename)) return;
+    const title = /^# (.*)$/m.exec(file.content)?.[1] ?? file.filename;
+    const sections = file.content.split(/^## /m).slice(1);
+    for (const sec of sections.length ? sections : [file.content]) {
+      this.passages.push({ id: `kb${this.passages.length + 1}`, text: `Document: ${title}. Section: ${sec.trim()}`, file: file.filename });
+    }
+  }
+
+  async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
+    this.log.push({ op: 'search', agentId, text: `knowledge: ${query}`, conversationId });
+    const q = words(query);
+    return this.passages
+      .map((p) => ({ id: p.id, memory: p.text, agentId: 'knowledge', score: [...q].filter((x) => words(p.text).has(x)).length / (q.size || 1) }))
+      .filter((p) => p.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
+  }
 
   async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
     this.artifacts.push({ filename: file.filename, content: file.content, agentId, conversationId });

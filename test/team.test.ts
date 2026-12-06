@@ -144,7 +144,7 @@ test('each agent\'s decisions are recorded as turns in its own Meko conversation
   const drafts = w.posts.reduce((n, p) => n + p.drafts, 0);
   assert.equal(byAgent.writer.turns.length, drafts);
   assert.equal(byAgent.reviewer.turns.length, drafts);
-  assert.match(byAgent.writer.turns[0].reasoning ?? '', /Read \d+ memories from Meko first/);
+  assert.match(byAgent.writer.turns[0].reasoning ?? '', /Read \d+ items from Meko first/);
   assert.ok(byAgent.reviewer.turns.some((t) => /Rejected: .*Saved a lesson/.test(t.reasoning ?? '')));
   // Searches and lessons carry the agent's conversation id, so Meko ties them to the turn.
   assert.ok(meko.log.filter((l) => l.agentId === 'writer').every((l) => l.conversationId === w.conversations?.writer));
@@ -195,4 +195,49 @@ test('HttpMeko records conversations through Meko\'s MCP endpoint', async () => 
   assert.deepEqual(add.body.params.arguments, { conversation_id: 'conv-1', agent_id: 'writer', input: 'Topic: rye', output: 'Rye is back.', reasoning: 'Read 2 memories.', datapack_id: 'dp-1' });
   // Meko's tools report errors a caller can act on inside the reply, not as JSON-RPC errors.
   await assert.rejects(meko.turn('missing', 'writer', { input: 'a', output: 'b' }), /not_found no such conversation/);
+});
+
+test('the owner\'s menu goes into the knowledge base, and the writer quotes prices only from it', async () => {
+  const meko = new MemoryMeko();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  assert.equal(meko.passages.length, 3, 'one passage per menu section, added once');
+  const w = await runWeek(new ScriptedLLM(), meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  const buns = w.posts.find((p) => p.plan.topic === 'cardamom buns')!;
+  assert.match(buns.draft, /Cardamom bun, \$4\.50/);
+  assert.ok(buns.context.some((h) => h.agentId === 'knowledge'));
+  // Without a knowledge base there is no price at all, rather than a guessed one.
+  const bare = new MemoryMeko();
+  bare.addKnowledge = undefined as never;
+  bare.knowledge = undefined as never;
+  await teachBusiness(bare, SAMPLE_BUSINESS);
+  const w2 = await runWeek(new ScriptedLLM(), bare, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.ok(w2.posts.every((p) => !/\$/.test(p.draft)));
+});
+
+test('HttpMeko uploads knowledge from a local file and searches the knowledge base', async () => {
+  const { mkdtempSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-kb-'));
+  const calls: { url: string; body: any }[] = [];
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ url, body });
+    const rest = (data: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ data }) });
+    if (url.endsWith('/api/v1/datapacks')) return rest([{ datapack_id: 'dp-1', datapack_name: 'Bakery' }]);
+    if (url.endsWith('/search')) return rest({ results: { memory: null, conversation: null, knowledge_base: [{ id: 'chunk-1', chunk_text: 'Cardamom bun: $4.50', distance: 0.2, match_type: 'hybrid' }] } });
+    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify({ datapack_id: 'dp-1', already_uploaded: false, state: 'indexing' }) }] } }) };
+  };
+  const meko = new HttpMeko({ datapack: 'Bakery', fetch, knowledgeDir: dir });
+  await meko.addKnowledge({ filename: 'menu.md', content: '# Menu\n\n## Pastries\n\n- Cardamom bun: $4.50\n' });
+  const up = calls.find((c) => c.url.endsWith('/mcp'))!;
+  assert.equal(up.body.params.name, 'knowledgebase_upload_file');
+  assert.equal(up.body.params.arguments.path, join(dir, 'menu.md'));
+  assert.match(readFileSync(up.body.params.arguments.path, 'utf8'), /Cardamom bun/);
+  const hits = await meko.knowledge('cardamom price', 'writer', 2, 'conv-1');
+  assert.deepEqual(calls.at(-1)!.body, { query: 'cardamom price', limit: 2, agent_id: 'writer', force_source: 'knowledge_base', conversation_id: 'conv-1' });
+  assert.equal(hits[0].agentId, 'knowledge');
+  assert.equal(hits[0].memory, 'Cardamom bun: $4.50');
+  assert.ok(Math.abs(hits[0].score - 0.8) < 1e-9);
 });

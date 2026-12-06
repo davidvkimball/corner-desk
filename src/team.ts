@@ -11,6 +11,8 @@ export interface Business {
   what: string;
   /** Facts and rules the owner wants every agent to know. */
   facts: string[];
+  /** A Markdown menu with prices, kept in Meko's knowledge base. */
+  menu?: string;
 }
 
 export interface PlannedPost {
@@ -60,7 +62,10 @@ type Agent = 'planner' | 'writer' | 'reviewer';
 export const AGENTS = { owner: 'owner', planner: 'planner', writer: 'writer', reviewer: 'reviewer' } as const;
 const MAX_DRAFTS = 3;
 
-const bullets = (hits: MemoryHit[]) => (hits.length ? hits.map((h) => `- (${h.agentId}) ${h.memory}`).join('\n') : '- (nothing yet)');
+const bullets = (hits: MemoryHit[]) => (hits.length ? hits.map((h) => `- (${h.agentId}) ${h.memory.replace(/\s*\n\s*/g, ' / ')}`).join('\n') : '- (nothing yet)');
+
+/** Knowledge-base passages, when the store has a knowledge base. */
+const kb = (meko: ContextStore, query: string, agent: string, limit: number, conv?: string) => (meko.knowledge ? meko.knowledge(query, agent, limit, conv) : Promise.resolve([] as MemoryHit[]));
 
 /** First run: the owner's facts become shared memories. Safe to call again; it skips facts already stored. */
 export async function teachBusiness(meko: ContextStore, business: Business): Promise<number> {
@@ -70,6 +75,15 @@ export async function teachBusiness(meko: ContextStore, business: Business): Pro
     if (hits.some((h) => h.memory.trim() === fact.trim())) continue;
     await meko.add(fact, AGENTS.owner);
     added++;
+  }
+  // The menu goes into Meko's knowledge base as a document. A failure here (for example a Meko
+  // that cannot read this computer's files) leaves the team working from the facts alone.
+  if (business.menu && meko.addKnowledge) {
+    try {
+      await meko.addKnowledge({ filename: 'menu.md', content: business.menu });
+    } catch (e) {
+      console.warn(`Could not add the menu to Meko's knowledge base: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   return added;
 }
@@ -106,11 +120,12 @@ export async function write(llm: LLM, meko: ContextStore, business: Business, po
   const context = dedupe([
     ...(await meko.search(`${post.topic} ${post.angle}`, AGENTS.writer, 5, conv)),
     ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 6, conv)),
+    ...(await kb(meko, `${post.topic} price menu`, AGENTS.writer, 2, conv)),
   ]);
   const fix = problems.length ? `\n\nThe reviewer sent the last draft back:\n${problems.map((p) => `- ${p}`).join('\n')}\nFix every point.` : '';
   const prompt = `Topic: ${post.topic}\nAngle: ${post.angle}\n\nShared memory:\n${bullets(context)}${fix}`;
   const draft = await llm.complete({
-    system: `You write ${post.channel} posts for ${business.name}, ${business.what}. Follow every rule and lesson in the shared memory. Reply with the post text only.`,
+    system: `You write ${post.channel} posts for ${business.name}, ${business.what}. Follow every rule and lesson in the shared memory. Quote a price only as the menu passages from the knowledge base give it. Reply with the post text only.`,
     prompt,
     maxTokens: 1200,
   });
@@ -121,10 +136,11 @@ export async function review(llm: LLM, meko: ContextStore, business: Business, p
   const context = dedupe([
     ...(await meko.search(`rules never always claims ${draft}`, AGENTS.reviewer, 8, conv)),
     ...(await meko.search(`${business.name} facts prices hours`, AGENTS.reviewer, 6, conv)),
+    ...(await kb(meko, `menu prices ${post.topic} ${draft}`, AGENTS.reviewer, 3, conv)),
   ]);
   const prompt = `${post.channel} draft:\n<draft>\n${draft}\n</draft>\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`;
   const reply = await llm.complete({
-    system: `You review marketing drafts for ${business.name} before they go out. Check them against the shared memory's facts and rules. If a mistake is the kind a writer could repeat, add one short general lesson for writers. Reply with JSON only.`,
+    system: `You review marketing drafts for ${business.name} before they go out. Check them against the shared memory's facts and rules, and every price against the menu passages from the knowledge base. If a mistake is the kind a writer could repeat, add one short general lesson for writers. Reply with JSON only.`,
     prompt,
   });
   return { ...toReview(parseJson<Record<string, unknown>>(reply)), raw: { prompt, reply } };
@@ -236,7 +252,7 @@ function readFrom(context: MemoryHit[]): string {
   if (!context.length) return 'Found nothing in shared memory yet.';
   const n: Record<string, number> = {};
   for (const h of context) n[h.agentId || 'unknown'] = (n[h.agentId || 'unknown'] ?? 0) + 1;
-  return `Read ${context.length} memories from Meko first: ${Object.entries(n).map(([a, k]) => `${k} from the ${a}`).join(', ')}.`;
+  return `Read ${context.length} items from Meko first: ${Object.entries(n).map(([a, k]) => (a === 'knowledge' ? `${k} from the knowledge base` : `${k} from the ${a}`)).join(', ')}.`;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
