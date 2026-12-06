@@ -28,7 +28,7 @@ if (command === 'plan') {
   writeFileSync(STATE, JSON.stringify({ week: report.week, posts: report.posts.map((p) => p.plan) }, null, 2));
   console.log(`\nWeek ${report.week}: ${goal}`);
   for (const p of report.posts) {
-    console.log(`\n${p.plan.channel}: ${p.plan.topic} (${p.plan.angle}), ${p.drafts} draft${p.drafts === 1 ? '' : 's'}${p.problems.length ? ', STILL HAS PROBLEMS' : ''}`);
+    console.log(`\n${p.plan.channel}: ${p.plan.topic} (${p.plan.angle}), ${p.drafts} draft${p.drafts === 1 ? '' : 's'}${p.problems.length ? ', NOT APPROVED' : ''}`);
     console.log(p.draft);
     if (p.problems.length) console.log(`Reviewer: ${p.problems.join(' ')}`);
     if (p.error) console.log(`Stopped early: ${p.error}`);

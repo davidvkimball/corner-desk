@@ -44,6 +44,9 @@ test('dashboard API refuses cross-site and non-JSON posts, and bad JSON is a 400
     assert.equal((await fetch(base + '/api/week', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}' })).status, 403);
     assert.equal((await fetch(base + '/api/week', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'null' }, body: '{}' })).status, 403);
     assert.equal((await fetch(base + '/api/result', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{nope' })).status, 400);
+    const { request } = await import('node:http');
+    const status = await new Promise<number>((r) => request(base + '/api/state', { headers: { host: 'evil.example:4600' } }, (res) => { res.resume(); r(res.statusCode ?? 0); }).end());
+    assert.equal(status, 403);
   } finally {
     app.close();
   }

@@ -29,6 +29,8 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
+      // Every route: only a local Host, so a rebound DNS name cannot read the dashboard either.
+      if (!isLocal(req.headers.host)) return json(res, 403, { error: 'Local requests only.' });
       if (req.method === 'POST') {
         // Local tool, but a web page in the same browser could still post here: insist on
         // JSON (which forces a CORS preflight) and on a local Host and Origin.

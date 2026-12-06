@@ -104,7 +104,7 @@
       $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
-          <span class="drafts ${p.drafts === 1 ? 'first' : ''}">${p.drafts === 1 ? 'right first time' : `${p.drafts} drafts`}</span></div>
+          <span class="drafts ${p.drafts === 1 && !p.problems.length ? 'first' : ''}">${p.reviewed === false ? 'not reviewed' : p.drafts === 1 && !p.problems.length ? 'right first time' : `${p.drafts} drafts`}</span></div>
           <p class="text">${esc(p.draft)}</p>
           ${readFirst(p.context, i === 0)}
           ${p.error ? `<p class="warn">Stopped early: ${esc(p.error)}</p>` : ''}

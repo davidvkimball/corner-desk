@@ -149,6 +149,13 @@ test('each agent\'s decisions are recorded as turns in its own Meko conversation
   // Searches and lessons carry the agent's conversation id, so Meko ties them to the turn.
   assert.ok(meko.log.filter((l) => l.agentId === 'writer').every((l) => l.conversationId === w.conversations?.writer));
   assert.ok(meko.log.filter((l) => l.op === 'add' && l.agentId === 'reviewer').every((l) => l.conversationId === w.conversations?.reviewer));
+  // Each "Saved a lesson" reviewer turn comes after the lesson's add in the one shared log.
+  const savedTurns = meko.log.map((l, i) => ({ ...l, i })).filter((l) => l.op === 'turn' && /Saved a lesson/.test(l.text));
+  assert.equal(savedTurns.length, w.lessonsSaved.length);
+  for (const t of savedTurns) {
+    const addAt = meko.log.findIndex((l) => l.op === 'add' && l.agentId === 'reviewer' && t.text.includes(l.text));
+    assert.ok(addAt >= 0 && addAt < t.i, 'lesson saved before the turn that claims it');
+  }
   // The week's posts are kept as an artifact on the planner's conversation.
   assert.equal(meko.artifacts.length, 1);
   assert.equal(meko.artifacts[0].filename, 'week-1-posts.md');
@@ -240,4 +247,36 @@ test('HttpMeko uploads knowledge from a local file and searches the knowledge ba
   assert.equal(hits[0].agentId, 'knowledge');
   assert.equal(hits[0].memory, 'Cardamom bun: $4.50');
   assert.ok(Math.abs(hits[0].score - 0.8) < 1e-9);
+});
+
+test('a draft the reviewer never checked is not shown as passed, and a failed lesson save keeps the week', async () => {
+  const inner = new ScriptedLLM();
+  let reviews = 0;
+  const llm = {
+    async complete(req: { system: string; prompt: string; maxTokens?: number }) {
+      if (/You review/.test(req.system) && reviews++ === 0) return 'Looks fine to me!';
+      return inner.complete(req);
+    },
+  };
+  const meko = new MemoryMeko();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const add = meko.add.bind(meko);
+  meko.add = async (text, agent, conv) => {
+    if (/^Lesson/.test(text)) throw new Error('Meko memories failed (500)');
+    return add(text, agent, conv);
+  };
+  const w = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.equal(w.posts.length, 3);
+  assert.equal(w.posts[0].reviewed, false);
+  assert.deepEqual(w.posts[0].problems, ['The reviewer never checked this draft.']);
+  assert.ok(w.posts.slice(1).some((p) => /Could not save the reviewer's lesson/.test(p.error ?? '')));
+  assert.equal(w.lessonsSaved.length, 0);
+});
+
+test('a rephrased lesson already in Meko is not saved again', async () => {
+  const meko = new MemoryMeko();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  await meko.add('Lesson for writers: never offer or mention delivery, because Alder Street Bakery is pickup only.', AGENTS.reviewer);
+  const w = await runWeek(new ScriptedLLM(), meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.ok(!w.lessonsSaved.some((l) => /deliver/i.test(l)));
 });

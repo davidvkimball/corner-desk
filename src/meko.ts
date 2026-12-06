@@ -204,7 +204,7 @@ export class HttpMeko implements ContextStore {
 /** In-memory stand-in: word-overlap relevance, good enough for tests and the offline demo. */
 export class MemoryMeko implements ContextStore {
   readonly memories: { id: string; memory: string; agentId: string }[] = [];
-  readonly log: { op: 'add' | 'search'; agentId: string; text: string; conversationId?: string }[] = [];
+  readonly log: { op: 'add' | 'search' | 'turn'; agentId: string; text: string; conversationId?: string }[] = [];
   readonly conversations: { id: string; agentId: string; title: string; turns: Turn[] }[] = [];
   readonly artifacts: { filename: string; content: string; agentId: string; conversationId: string }[] = [];
   /** Knowledge passages: one per Markdown section, as Meko chunks a .md file. */
@@ -244,6 +244,7 @@ export class MemoryMeko implements ContextStore {
     const c = this.conversations.find((x) => x.id === conversationId);
     if (!c) throw new Error(`No conversation ${conversationId}`);
     c.turns.push(turn);
+    this.log.push({ op: 'turn', agentId: _agentId, text: turn.reasoning ?? '', conversationId });
   }
 
   async add(text: string, agentId: string, conversationId?: string): Promise<string> {

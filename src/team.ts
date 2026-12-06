@@ -40,6 +40,8 @@ export interface PostResult {
   context: MemoryHit[];
   /** Set when a model or Meko call failed for this post; the rest of the week still ran. */
   error?: string;
+  /** False when the last draft never got a review (the reviewer call failed). */
+  reviewed: boolean;
 }
 
 export interface WeekReport {
@@ -152,12 +154,13 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
   // memories it saved, so Meko's decision trace shows what the agent searched before deciding.
   let traceError: string | undefined;
   const conv: Partial<Record<Agent, string>> = {};
+  // Best effort: a failed trace call is reported (the first error) but never stops the week,
+  // and later trace calls and the artifact are still tried.
   const traced = async (fn: () => Promise<unknown>) => {
-    if (traceError) return;
     try {
       await fn();
     } catch (e) {
-      traceError = e instanceof Error ? e.message : String(e);
+      traceError ??= e instanceof Error ? e.message : String(e);
     }
   };
   if (meko.conversation) {
@@ -184,6 +187,7 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
     let draft = '';
     let drafts = 0;
     let error: string | undefined;
+    let reviewed = false;
     while (drafts < MAX_DRAFTS) {
       let r: Review;
       try {
@@ -192,15 +196,19 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
         if (!drafts) first = w.context;
         draft = w.draft;
         drafts++;
+        reviewed = false;
         r = await review(llm, meko, business, p, draft, conv.reviewer);
+        reviewed = true;
       } catch (e) {
-        // One bad reply should not lose the whole week: keep what we have and move on.
+        // One bad reply should not lose the whole week: keep what we have and move on. A draft
+        // the reviewer never saw is never shown as passed.
         error = e instanceof Error ? e.message : String(e);
+        if (draft && !reviewed) problems = ['The reviewer never checked this draft.'];
         break;
       }
-      const reviewed = { input: r.raw?.prompt ?? draft, output: r.raw?.reply ?? (r.ok ? 'ok' : r.problems.join(' ')) };
+      const reviewTurn = { input: r.raw?.prompt ?? draft, output: r.raw?.reply ?? (r.ok ? 'ok' : r.problems.join(' ')) };
       if (r.ok) {
-        await turn('reviewer', { ...reviewed, reasoning: 'Passed: nothing in the draft breaks a fact or rule in shared memory.' });
+        await turn('reviewer', { ...reviewTurn, reasoning: 'Passed: nothing in the draft breaks a fact or rule in shared memory.' });
         problems = [];
         break;
       }
@@ -208,19 +216,23 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
       problems = r.problems.length ? r.problems : ['The reviewer rejected the draft without saying why.'];
       // Lessons only come from rejections, and only when the team does not know them already.
       let saved = '';
-      if (r.lesson && !lessonsSaved.includes(r.lesson) && !(await known(meko, r.lesson))) {
-        await meko.add(r.lesson, AGENTS.reviewer, conv.reviewer);
-        lessonsSaved.push(r.lesson);
-        saved = ` Saved a lesson for every writer: ${r.lesson}`;
+      try {
+        if (r.lesson && !lessonsSaved.includes(r.lesson) && !(await known(meko, r.lesson))) {
+          await meko.add(r.lesson, AGENTS.reviewer, conv.reviewer);
+          lessonsSaved.push(r.lesson);
+          saved = ` Saved a lesson for every writer: ${r.lesson}`;
+        }
+      } catch (e) {
+        error ??= `Could not save the reviewer's lesson: ${e instanceof Error ? e.message : String(e)}`;
       }
-      await turn('reviewer', { ...reviewed, reasoning: `Rejected: ${problems.join(' ')}${saved}` });
+      await turn('reviewer', { ...reviewTurn, reasoning: `Rejected: ${problems.join(' ')}${saved}` });
     }
-    results.push({ plan: p, draft, drafts, problems, context: first, ...(error ? { error } : {}) });
+    results.push({ plan: p, draft, drafts, problems, reviewed, context: first, ...(error ? { error } : {}) });
   }
   let artifact: string | undefined;
   if (meko.artifact && conv.planner) {
     const md = [`# ${business.name}, week ${week}: ${goal}`, '', `Reviewer rejections: ${rejections}`, '']
-      .concat(results.flatMap((r) => [`## ${r.plan.channel}: ${r.plan.topic}`, '', `Angle: ${r.plan.angle}. Drafts: ${r.drafts}.${r.problems.length ? ` Reviewer still objects: ${r.problems.join(' ')}` : ''}`, '', r.draft, '']))
+      .concat(results.flatMap((r) => [`## ${r.plan.channel}: ${r.plan.topic}`, '', `Angle: ${r.plan.angle}. Drafts: ${r.drafts}.${r.problems.length ? ` Not approved: ${r.problems.join(' ')}` : ''}${r.error ? ` Error: ${r.error}` : ''}`, '', r.draft, '']))
       .concat(lessonsSaved.length ? ['## New lessons', '', ...lessonsSaved.map((l) => `- ${l}`), ''] : [])
       .join('\n');
     await traced(async () => {
@@ -261,7 +273,15 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'nu
 async function known(meko: ContextStore, lesson: string): Promise<boolean> {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   const hits = await meko.search(lesson, AGENTS.reviewer, 3);
-  return hits.some((h) => norm(h.memory) === norm(lesson));
+  // Exact, or nearly the same words: a model rephrases the same lesson from week to week.
+  const w = (s: string) => new Set(norm(s).split(' ').filter((x) => x.length > 2));
+  const mine = w(lesson);
+  return hits.some((h) => {
+    if (norm(h.memory) === norm(lesson)) return true;
+    const theirs = w(h.memory);
+    const shared = [...mine].filter((x) => theirs.has(x)).length;
+    return shared / Math.max(1, new Set([...mine, ...theirs]).size) >= 0.8;
+  });
 }
 
 function dedupe(hits: MemoryHit[]): MemoryHit[] {
