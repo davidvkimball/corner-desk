@@ -10,11 +10,21 @@ export interface MemoryHit {
   agentId: string;
 }
 
+export interface Turn {
+  input: string;
+  output: string;
+  reasoning?: string;
+}
+
 export interface ContextStore {
-  /** Save one memory, attributed to the agent that learned it. */
-  add(text: string, agentId: string): Promise<string>;
+  /** Save one memory, attributed to the agent that learned it (and the conversation it came from). */
+  add(text: string, agentId: string, conversationId?: string): Promise<string>;
   /** Memories from every agent, most relevant first. */
-  search(query: string, agentId: string, limit?: number): Promise<MemoryHit[]>;
+  search(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
+  /** Start a conversation for one agent's run, so Meko keeps each of its decisions with the searches behind it. */
+  conversation?(agentId: string, title: string, sessionId: string): Promise<string>;
+  /** Record one decision (a turn) in that conversation. Record it after the memories it saved. */
+  turn?(conversationId: string, agentId: string, turn: Turn): Promise<void>;
 }
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
@@ -81,37 +91,97 @@ export class HttpMeko implements ContextStore {
     return this.datapackId;
   }
 
-  async add(text: string, agentId: string): Promise<string> {
+  async add(text: string, agentId: string, conversationId?: string): Promise<string> {
     const id = await this.datapack();
-    const r = await this.call<{ results?: { id: string }[] }>('POST', `/datapacks/${id}/memories`, { text, agent_id: agentId });
+    const r = await this.call<{ results?: { id: string }[] }>('POST', `/datapacks/${id}/memories`, { text, agent_id: agentId, ...(conversationId ? { conversation_id: conversationId } : {}) });
     return r.results?.[0]?.id ?? '';
   }
 
-  async search(query: string, agentId: string, limit = 8): Promise<MemoryHit[]> {
+  async search(query: string, agentId: string, limit = 8, conversationId?: string): Promise<MemoryHit[]> {
     const id = await this.datapack();
     const r = await this.call<{ results?: { memory?: { id: string; memory: string; score?: number; agent_id?: string }[] | null } }>(
       'POST',
       `/datapacks/${id}/search`,
-      { query, limit, agent_id: agentId, force_source: 'memory' },
+      { query, limit, agent_id: agentId, force_source: 'memory', ...(conversationId ? { conversation_id: conversationId } : {}) },
     );
     return (r.results?.memory ?? []).map((m) => ({ id: m.id, memory: m.memory, score: m.score ?? 0, agentId: m.agent_id ?? '' }));
+  }
+
+  // Conversations are MCP tools in Meko (REST has no route to create one). Meko serves /mcp
+  // stateless with JSON replies, so one JSON-RPC POST per tool call is enough.
+  private rpc = 0;
+
+  private async tool<T>(name: string, args: Record<string, unknown>): Promise<T> {
+    const f: Fetch = this.opts.fetch ?? (globalThis.fetch as unknown as Fetch);
+    const headers: Record<string, string> = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' };
+    if (this.opts.token) headers.Authorization = `Bearer ${this.opts.token}`;
+    let res: Awaited<ReturnType<Fetch>>;
+    try {
+      res = await f(`${this.base}/mcp`, { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: ++this.rpc, method: 'tools/call', params: { name, arguments: args } }) });
+    } catch (e) {
+      throw new Error(`Cannot reach Meko at ${this.base} (${e instanceof Error ? e.message : String(e)}). Start it with \`meko start\`.`);
+    }
+    const text = await res.text();
+    let msg: { result?: { content?: { type: string; text?: string }[]; isError?: boolean }; error?: { message?: string } } = {};
+    try {
+      msg = JSON.parse(text);
+    } catch {
+      throw new Error(`Meko ${name} failed (${res.status}): ${text.slice(0, 300)}`);
+    }
+    const body = msg.result?.content?.find((c) => c.type === 'text')?.text ?? '';
+    let out: unknown = body;
+    try {
+      out = JSON.parse(body);
+    } catch {
+      // A few tools reply in plain text.
+    }
+    const err = out && typeof out === 'object' && 'error' in out ? (out as { error: string; detail?: string }) : undefined;
+    if (!res.ok || msg.error || msg.result?.isError || err) {
+      throw new Error(`Meko ${name} failed (${res.status}): ${msg.error?.message ?? (err ? `${err.error} ${err.detail ?? ''}`.trim() : body.slice(0, 300))}`);
+    }
+    return out as T;
+  }
+
+  async conversation(agentId: string, title: string, sessionId: string): Promise<string> {
+    const datapack_id = await this.datapack();
+    const r = await this.tool<{ id?: string }>('conversation_create', { agent_id: agentId, title, session_id: sessionId, datapack_id });
+    if (!r.id) throw new Error('Meko did not return a conversation id.');
+    return r.id;
+  }
+
+  async turn(conversationId: string, agentId: string, turn: Turn): Promise<void> {
+    const datapack_id = await this.datapack();
+    await this.tool('conversation_add_message', { conversation_id: conversationId, agent_id: agentId, input: turn.input, output: turn.output, ...(turn.reasoning ? { reasoning: turn.reasoning } : {}), datapack_id });
   }
 }
 
 /** In-memory stand-in: word-overlap relevance, good enough for tests and the offline demo. */
 export class MemoryMeko implements ContextStore {
   readonly memories: { id: string; memory: string; agentId: string }[] = [];
-  readonly log: { op: 'add' | 'search'; agentId: string; text: string }[] = [];
+  readonly log: { op: 'add' | 'search'; agentId: string; text: string; conversationId?: string }[] = [];
+  readonly conversations: { id: string; agentId: string; title: string; turns: Turn[] }[] = [];
 
-  async add(text: string, agentId: string): Promise<string> {
-    const id = `m${this.memories.length + 1}`;
-    this.memories.push({ id, memory: text, agentId });
-    this.log.push({ op: 'add', agentId, text });
+  async conversation(agentId: string, title: string): Promise<string> {
+    const id = `c${this.conversations.length + 1}`;
+    this.conversations.push({ id, agentId, title, turns: [] });
     return id;
   }
 
-  async search(query: string, agentId: string, limit = 8): Promise<MemoryHit[]> {
-    this.log.push({ op: 'search', agentId, text: query });
+  async turn(conversationId: string, _agentId: string, turn: Turn): Promise<void> {
+    const c = this.conversations.find((x) => x.id === conversationId);
+    if (!c) throw new Error(`No conversation ${conversationId}`);
+    c.turns.push(turn);
+  }
+
+  async add(text: string, agentId: string, conversationId?: string): Promise<string> {
+    const id = `m${this.memories.length + 1}`;
+    this.memories.push({ id, memory: text, agentId });
+    this.log.push({ op: 'add', agentId, text, conversationId });
+    return id;
+  }
+
+  async search(query: string, agentId: string, limit = 8, conversationId?: string): Promise<MemoryHit[]> {
+    this.log.push({ op: 'search', agentId, text: query, conversationId });
     const q = words(query);
     return this.memories
       .map((m) => {

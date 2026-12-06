@@ -131,7 +131,7 @@
       const s = await call('/api/week', { goal: $('run').goal.value });
       render(s);
       const w = s.weeks[s.weeks.length - 1];
-      $('status').textContent = `Week ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.`;
+      $('status').textContent = `Week ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
     } catch (err) {
       $('status').textContent = err.message;
     } finally {

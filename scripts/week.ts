@@ -35,6 +35,8 @@ if (command === 'plan') {
   }
   console.log(`\nReviewer rejections: ${report.rejections}`);
   for (const l of report.lessonsSaved) console.log(`New shared lesson: ${l}`);
+  if (report.conversations) console.log(`Decision traces: one Meko conversation per agent (open \`meko ui\`, Conversations).`);
+  if (report.traceError) console.log(`Decision trace not recorded: ${report.traceError}`);
 } else if (command === 'result') {
   const [topic, ...outcome] = args;
   const last = existsSync(STATE) ? (JSON.parse(readFileSync(STATE, 'utf8')) as { posts: PlannedPost[] }) : { posts: [] };

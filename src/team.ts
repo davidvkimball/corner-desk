@@ -3,7 +3,7 @@
 // into Meko, and every agent searches Meko before it acts, so a lesson the
 // reviewer teaches once (for example "never promise free delivery") reaches the
 // writer next week without anyone wiring it through.
-import type { ContextStore, MemoryHit } from './meko.ts';
+import type { ContextStore, MemoryHit, Turn } from './meko.ts';
 import { type LLM, parseJson } from './llm.ts';
 
 export interface Business {
@@ -24,6 +24,8 @@ export interface Review {
   problems: string[];
   /** A general rule for writers, saved to shared memory when the reviewer finds a repeatable mistake. */
   lesson?: string;
+  /** What the reviewer was asked and said, for the decision trace. */
+  raw?: { prompt: string; reply: string };
 }
 
 export interface PostResult {
@@ -45,7 +47,13 @@ export interface WeekReport {
   /** Reviewer rejections this week: falls as the team learns. */
   rejections: number;
   lessonsSaved: string[];
+  /** Meko conversation ids, one per agent this week, when the store keeps conversations. */
+  conversations?: Partial<Record<Agent, string>>;
+  /** Set when recording the decision trace failed; the week itself still ran. */
+  traceError?: string;
 }
+
+type Agent = 'planner' | 'writer' | 'reviewer';
 
 export const AGENTS = { owner: 'owner', planner: 'planner', writer: 'writer', reviewer: 'reviewer' } as const;
 const MAX_DRAFTS = 3;
@@ -69,56 +77,86 @@ export async function recordResult(meko: ContextStore, post: PlannedPost, outcom
   await meko.add(`Result: ${post.channel} post about ${post.topic} (${post.angle}): ${outcome}`, AGENTS.owner);
 }
 
-export async function plan(llm: LLM, meko: ContextStore, business: Business, goal: string, count = 3): Promise<{ posts: PlannedPost[]; context: MemoryHit[] }> {
+export async function plan(llm: LLM, meko: ContextStore, business: Business, goal: string, count = 3, conv?: string): Promise<{ posts: PlannedPost[]; context: MemoryHit[]; turn: Turn }> {
   const context = dedupe([
-    ...(await meko.search(`Result: what worked and what flopped, ${goal}`, AGENTS.planner, 6)),
-    ...(await meko.search(`${business.name} customers audience ${goal}`, AGENTS.planner, 6)),
+    ...(await meko.search(`Result: what worked and what flopped, ${goal}`, AGENTS.planner, 6, conv)),
+    ...(await meko.search(`${business.name} customers audience ${goal}`, AGENTS.planner, 6, conv)),
   ]);
   const ask = {
     system: `You plan social posts for ${business.name}, ${business.what}. Use the team's shared memory: repeat what worked, drop what flopped. Reply with JSON only.`,
     prompt: `Goal this week: ${goal}\n\nShared memory:\n${bullets(context)}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
   };
   let posts: PlannedPost[] = [];
+  let reply = '';
   for (let attempt = 0; attempt < 2 && !posts.length; attempt++) {
     try {
-      posts = toPosts(parseJson<{ posts?: unknown }>(await llm.complete(ask)).posts).slice(0, count);
+      reply = await llm.complete(ask);
+      posts = toPosts(parseJson<{ posts?: unknown }>(reply).posts).slice(0, count);
     } catch (e) {
       if (attempt) throw e;
     }
   }
   if (!posts.length) throw new Error('The planner did not return any posts.');
-  return { posts, context };
+  return { posts, context, turn: { input: ask.prompt, output: reply, reasoning: readFrom(context) } };
 }
 
-export async function write(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, problems: string[] = []): Promise<{ draft: string; context: MemoryHit[] }> {
+export async function write(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, problems: string[] = [], conv?: string): Promise<{ draft: string; context: MemoryHit[]; turn: Turn }> {
   const context = dedupe([
-    ...(await meko.search(`${post.topic} ${post.angle}`, AGENTS.writer, 5)),
-    ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 6)),
+    ...(await meko.search(`${post.topic} ${post.angle}`, AGENTS.writer, 5, conv)),
+    ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 6, conv)),
   ]);
   const fix = problems.length ? `\n\nThe reviewer sent the last draft back:\n${problems.map((p) => `- ${p}`).join('\n')}\nFix every point.` : '';
+  const prompt = `Topic: ${post.topic}\nAngle: ${post.angle}\n\nShared memory:\n${bullets(context)}${fix}`;
   const draft = await llm.complete({
     system: `You write ${post.channel} posts for ${business.name}, ${business.what}. Follow every rule and lesson in the shared memory. Reply with the post text only.`,
-    prompt: `Topic: ${post.topic}\nAngle: ${post.angle}\n\nShared memory:\n${bullets(context)}${fix}`,
+    prompt,
     maxTokens: 1200,
   });
-  return { draft: draft.trim(), context };
+  return { draft: draft.trim(), context, turn: { input: prompt, output: draft.trim(), reasoning: readFrom(context) } };
 }
 
-export async function review(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, draft: string): Promise<Review> {
+export async function review(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, draft: string, conv?: string): Promise<Review> {
   const context = dedupe([
-    ...(await meko.search(`rules never always claims ${draft}`, AGENTS.reviewer, 8)),
-    ...(await meko.search(`${business.name} facts prices hours`, AGENTS.reviewer, 6)),
+    ...(await meko.search(`rules never always claims ${draft}`, AGENTS.reviewer, 8, conv)),
+    ...(await meko.search(`${business.name} facts prices hours`, AGENTS.reviewer, 6, conv)),
   ]);
+  const prompt = `${post.channel} draft:\n<draft>\n${draft}\n</draft>\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`;
   const reply = await llm.complete({
     system: `You review marketing drafts for ${business.name} before they go out. Check them against the shared memory's facts and rules. If a mistake is the kind a writer could repeat, add one short general lesson for writers. Reply with JSON only.`,
-    prompt: `${post.channel} draft:\n<draft>\n${draft}\n</draft>\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`,
+    prompt,
   });
-  return toReview(parseJson<Record<string, unknown>>(reply));
+  return { ...toReview(parseJson<Record<string, unknown>>(reply)), raw: { prompt, reply } };
 }
 
 /** One week: plan, then write and review each post until it passes, saving lessons as they come. */
 export async function runWeek(llm: LLM, meko: ContextStore, business: Business, goal: string, week: number, count = 3): Promise<WeekReport> {
-  const { posts } = await plan(llm, meko, business, goal, count);
+  // One Meko conversation per agent this week. Each decision becomes a turn, recorded after the
+  // memories it saved, so Meko's decision trace shows what the agent searched before deciding.
+  let traceError: string | undefined;
+  const conv: Partial<Record<Agent, string>> = {};
+  const traced = async (fn: () => Promise<unknown>) => {
+    if (traceError) return;
+    try {
+      await fn();
+    } catch (e) {
+      traceError = e instanceof Error ? e.message : String(e);
+    }
+  };
+  if (meko.conversation) {
+    const stamp = new Date().toISOString();
+    for (const agent of ['planner', 'writer', 'reviewer'] as const) {
+      await traced(async () => {
+        conv[agent] = await meko.conversation!(agent, `${business.name}, week ${week}: ${goal} (${agent})`, `corner-desk ${business.name} week ${week} ${agent} ${stamp}`);
+      });
+    }
+  }
+  const turn = (agent: Agent, t: Turn) => traced(async () => {
+    if (conv[agent] && meko.turn) await meko.turn(conv[agent]!, agent, t);
+  });
+
+  const planned = await plan(llm, meko, business, goal, count, conv.planner);
+  await turn('planner', planned.turn);
+  const posts = planned.posts;
   const results: PostResult[] = [];
   const lessonsSaved: string[] = [];
   let rejections = 0;
@@ -131,31 +169,37 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
     while (drafts < MAX_DRAFTS) {
       let r: Review;
       try {
-        const w = await write(llm, meko, business, p, problems);
+        const w = await write(llm, meko, business, p, problems, conv.writer);
+        await turn('writer', w.turn);
         if (!drafts) first = w.context;
         draft = w.draft;
         drafts++;
-        r = await review(llm, meko, business, p, draft);
+        r = await review(llm, meko, business, p, draft, conv.reviewer);
       } catch (e) {
         // One bad reply should not lose the whole week: keep what we have and move on.
         error = e instanceof Error ? e.message : String(e);
         break;
       }
+      const reviewed = { input: r.raw?.prompt ?? draft, output: r.raw?.reply ?? (r.ok ? 'ok' : r.problems.join(' ')) };
       if (r.ok) {
+        await turn('reviewer', { ...reviewed, reasoning: 'Passed: nothing in the draft breaks a fact or rule in shared memory.' });
         problems = [];
         break;
       }
       rejections++;
       problems = r.problems.length ? r.problems : ['The reviewer rejected the draft without saying why.'];
       // Lessons only come from rejections, and only when the team does not know them already.
+      let saved = '';
       if (r.lesson && !lessonsSaved.includes(r.lesson) && !(await known(meko, r.lesson))) {
-        await meko.add(r.lesson, AGENTS.reviewer);
+        await meko.add(r.lesson, AGENTS.reviewer, conv.reviewer);
         lessonsSaved.push(r.lesson);
+        saved = ` Saved a lesson for every writer: ${r.lesson}`;
       }
+      await turn('reviewer', { ...reviewed, reasoning: `Rejected: ${problems.join(' ')}${saved}` });
     }
     results.push({ plan: p, draft, drafts, problems, context: first, ...(error ? { error } : {}) });
   }
-  return { week, goal, posts: results, rejections, lessonsSaved };
+  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(traceError ? { traceError } : {}) };
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */
@@ -173,6 +217,14 @@ export function toReview(r: Record<string, unknown>): Review {
   const lesson = str(r.lesson);
   const real = lesson && !/^(none|null|n\/a)\.?$/i.test(lesson) && /^lesson\b/i.test(lesson);
   return { ok: r.ok === true, problems, lesson: real ? lesson : undefined };
+}
+
+/** One line for the decision trace: what the agent read from Meko, by the agent that taught it. */
+function readFrom(context: MemoryHit[]): string {
+  if (!context.length) return 'Found nothing in shared memory yet.';
+  const n: Record<string, number> = {};
+  for (const h of context) n[h.agentId || 'unknown'] = (n[h.agentId || 'unknown'] ?? 0) + 1;
+  return `Read ${context.length} memories from Meko first: ${Object.entries(n).map(([a, k]) => `${k} from the ${a}`).join(', ')}.`;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');

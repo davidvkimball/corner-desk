@@ -132,3 +132,57 @@ test('Meko unreachable: the error says to run meko start', async () => {
   const meko = new HttpMeko({ datapack: 'x', fetch: async () => { throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:7777') }); } });
   await assert.rejects(meko.search('q', 'writer'), /ECONNREFUSED.*meko start/);
 });
+
+test('each agent\'s decisions are recorded as turns in its own Meko conversation, lessons before the turn', async () => {
+  const meko = new MemoryMeko();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w = await runWeek(new ScriptedLLM(), meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.equal(w.traceError, undefined);
+  assert.deepEqual(Object.keys(w.conversations ?? {}).sort(), ['planner', 'reviewer', 'writer']);
+  const byAgent = Object.fromEntries(meko.conversations.map((c) => [c.agentId, c]));
+  assert.equal(byAgent.planner.turns.length, 1);
+  const drafts = w.posts.reduce((n, p) => n + p.drafts, 0);
+  assert.equal(byAgent.writer.turns.length, drafts);
+  assert.equal(byAgent.reviewer.turns.length, drafts);
+  assert.match(byAgent.writer.turns[0].reasoning ?? '', /Read \d+ memories from Meko first/);
+  assert.ok(byAgent.reviewer.turns.some((t) => /Rejected: .*Saved a lesson/.test(t.reasoning ?? '')));
+  // Searches and lessons carry the agent's conversation id, so Meko ties them to the turn.
+  assert.ok(meko.log.filter((l) => l.agentId === 'writer').every((l) => l.conversationId === w.conversations?.writer));
+  assert.ok(meko.log.filter((l) => l.op === 'add' && l.agentId === 'reviewer').every((l) => l.conversationId === w.conversations?.reviewer));
+});
+
+test('a failing decision trace does not stop the week', async () => {
+  const meko = new MemoryMeko();
+  meko.turn = async () => {
+    throw new Error('Meko conversation_add_message failed (500): add_failed');
+  };
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w = await runWeek(new ScriptedLLM(), meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.equal(w.posts.length, 3);
+  assert.equal(w.lessonsSaved.length, 3);
+  assert.match(w.traceError ?? '', /add_failed/);
+});
+
+test('HttpMeko records conversations through Meko\'s MCP endpoint', async () => {
+  const calls: { url: string; body: any; accept?: string }[] = [];
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ url, body, accept: init.headers.Accept });
+    const rest = (data: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ data }) });
+    const mcp = (result: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: { result: JSON.stringify(result) } } }) });
+    if (url.endsWith('/api/v1/datapacks')) return rest([{ datapack_id: 'dp-1', datapack_name: 'Bakery' }]);
+    if (body.params.name === 'conversation_create') return mcp({ id: 'conv-1', agent_id: body.params.arguments.agent_id, title: body.params.arguments.title });
+    if (body.params.arguments.conversation_id === 'missing') return mcp({ error: 'not_found', detail: 'no such conversation' });
+    return mcp({ status: 'accepted', message_id: 'msg-1', conversation_id: 'conv-1' });
+  };
+  const meko = new HttpMeko({ datapack: 'Bakery', fetch });
+  assert.equal(await meko.conversation('writer', 'Week 1 (writer)', 'sess-1'), 'conv-1');
+  await meko.turn('conv-1', 'writer', { input: 'Topic: rye', output: 'Rye is back.', reasoning: 'Read 2 memories.' });
+  const [create, add] = calls.filter((c) => c.url.endsWith('/mcp'));
+  assert.equal(create.accept, 'application/json, text/event-stream');
+  assert.deepEqual(create.body.params, { name: 'conversation_create', arguments: { agent_id: 'writer', title: 'Week 1 (writer)', session_id: 'sess-1', datapack_id: 'dp-1' } });
+  assert.equal(create.body.method, 'tools/call');
+  assert.deepEqual(add.body.params.arguments, { conversation_id: 'conv-1', agent_id: 'writer', input: 'Topic: rye', output: 'Rye is back.', reasoning: 'Read 2 memories.', datapack_id: 'dp-1' });
+  // Meko's tools report errors a caller can act on inside the reply, not as JSON-RPC errors.
+  await assert.rejects(meko.turn('missing', 'writer', { input: 'a', output: 'b' }), /not_found no such conversation/);
+});
