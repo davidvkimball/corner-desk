@@ -142,7 +142,8 @@ export class HttpMeko implements ContextStore {
       // A few tools reply in plain text.
     }
     const err = out && typeof out === 'object' && 'error' in out ? (out as { error: string; detail?: string }) : undefined;
-    if (!res.ok || msg.error || msg.result?.isError || err) {
+    // A few of Meko's legacy paths reply in plain text: "Error: ...".
+    if (!res.ok || msg.error || msg.result?.isError || err || /^Error:/.test(body)) {
       throw new Error(`Meko ${name} failed (${res.status}): ${msg.error?.message ?? (err ? `${err.error} ${err.detail ?? ''}`.trim() : body.slice(0, 300))}`);
     }
     return out as T;
