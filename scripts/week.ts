@@ -1,0 +1,46 @@
+// Real run: the team on a local Meko server with Claude.
+//
+//   meko                                   # start Meko local (github.com/yugabyte/meko)
+//   export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...
+//   node scripts/week.ts plan "fill the Saturday rush"
+//   node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"
+//
+// Options by environment: MEKO_URL (default http://127.0.0.1:7777), MEKO_DATAPACK
+// (default the business name), CLAUDE_MODEL, BUSINESS (path to a JSON file shaped like
+// src/offline.ts SAMPLE_BUSINESS; default the sample bakery).
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { HttpMeko } from '../src/meko.ts';
+import { ClaudeLLM } from '../src/llm.ts';
+import { SAMPLE_BUSINESS } from '../src/offline.ts';
+import { recordResult, runWeek, teachBusiness, type Business, type PlannedPost } from '../src/team.ts';
+
+const business: Business = process.env.BUSINESS ? JSON.parse(readFileSync(process.env.BUSINESS, 'utf8')) : SAMPLE_BUSINESS;
+const meko = new HttpMeko({ baseUrl: process.env.MEKO_URL, token: process.env.MEKO_TOKEN, datapack: process.env.MEKO_DATAPACK ?? business.name });
+const STATE = '.corner-desk-last-week.json';
+
+const [command, ...args] = process.argv.slice(2);
+if (command === 'plan') {
+  const goal = args.join(' ') || 'bring in new customers this week';
+  const last = existsSync(STATE) ? (JSON.parse(readFileSync(STATE, 'utf8')) as { week: number }) : { week: 0 };
+  const added = await teachBusiness(meko, business);
+  if (added) console.log(`Taught the team ${added} new facts.`);
+  const report = await runWeek(new ClaudeLLM(), meko, business, goal, last.week + 1);
+  writeFileSync(STATE, JSON.stringify({ week: report.week, posts: report.posts.map((p) => p.plan) }, null, 2));
+  console.log(`\nWeek ${report.week}: ${goal}`);
+  for (const p of report.posts) {
+    console.log(`\n${p.plan.channel}: ${p.plan.topic} (${p.plan.angle}), ${p.drafts} draft${p.drafts === 1 ? '' : 's'}${p.problems.length ? ', STILL HAS PROBLEMS' : ''}`);
+    console.log(p.draft);
+    if (p.problems.length) console.log(`Reviewer: ${p.problems.join(' ')}`);
+  }
+  console.log(`\nReviewer rejections: ${report.rejections}`);
+  for (const l of report.lessonsSaved) console.log(`New shared lesson: ${l}`);
+} else if (command === 'result') {
+  const [topic, ...outcome] = args;
+  const last = existsSync(STATE) ? (JSON.parse(readFileSync(STATE, 'utf8')) as { posts: PlannedPost[] }) : { posts: [] };
+  const post = last.posts.find((p) => p.topic.toLowerCase() === (topic ?? '').toLowerCase()) ?? { channel: 'post', topic: topic ?? 'post', angle: '' };
+  await recordResult(meko, post, outcome.join(' ') || 'no result given');
+  console.log(`Saved to Meko: ${post.topic}: ${outcome.join(' ')}`);
+} else {
+  console.log('Usage: node scripts/week.ts plan "<goal>" | result "<topic>" "<outcome>"');
+  process.exit(1);
+}

@@ -1,0 +1,48 @@
+# Corner Desk
+
+A marketing team of AI agents for one small business, a planner, a writer and a reviewer, that learn from each other through shared memory in [Meko](https://github.com/yugabyte/meko).
+
+The agents never pass notes to each other. Everything one of them learns goes into the business's Meko datapack, and every agent searches Meko before it acts:
+
+- The **owner** teaches the business once: hours, what it does not offer, brand voice, best sellers.
+- The **planner** reads what worked and what flopped before planning the week's posts.
+- The **writer** reads the facts and every lesson the reviewer has saved before drafting.
+- The **reviewer** checks each draft against the facts. When it catches a mistake a writer could repeat ("never offer delivery, we are pickup only"), it saves a one-line lesson to Meko.
+- The **owner** reports results ("the giveaway flopped"), which the planner reads next week.
+
+So a lesson is taught once and reaches every future draft, and the team's rejection count falls week over week. That number is the point of the demo:
+
+```
+Week 1: Reviewer rejections: 3   (three lessons saved to Meko)
+Week 2: Reviewer rejections: 0   (the writer read them first)
+```
+
+## Try it offline (no keys, no server)
+
+```sh
+pnpm install
+pnpm demo      # two weeks for Alder Street Bakery on an in-memory Meko with a scripted model
+pnpm test
+pnpm typecheck
+```
+
+## Run it for real (Meko local + Claude)
+
+1. Install and start Meko local (Linux or Apple Silicon Mac): see https://docs.mekodata.ai/quick-start, then run `meko`.
+2. `export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...`
+3. `node scripts/week.ts plan "fill the Saturday rush"`
+4. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`
+5. Run `plan` again and watch the plan change and the rejections fall. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
+
+Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default the business name), `CLAUDE_MODEL` (default `claude-sonnet-5-5`), `BUSINESS` (a JSON file shaped like `SAMPLE_BUSINESS` in `src/offline.ts`).
+
+## How it is built
+
+- `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token), and `MemoryMeko`, an in-memory stand-in with the same interface.
+- `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
+- `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`.
+- `src/offline.ts`: a scripted model for the demo and tests. It writes like a careless new hire and only stops when a lesson in memory tells it to, so any learning in the demo has to come through the store.
+
+## License
+
+MIT
