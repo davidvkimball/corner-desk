@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>corner desk</title>
+<style>
+  :root { --bg: #111; --fg: #fff; --dim: #a0a0a0; --line: #2c2c2c; --accent: #f09609; --ok: #8cbf26; --bad: #e51400; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: 'Segoe UI', 'Selawik', 'Open Sans', 'Noto Sans', system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 64px; }
+  .app { font-size: 14px; font-weight: 600; letter-spacing: 0.06em; margin: 0; }
+  h1 { font-size: 56px; font-weight: 300; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { color: var(--dim); margin: 0 0 24px; font-size: 17px; }
+  h2 { font-size: 30px; font-weight: 300; margin: 32px 0 10px; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 32px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select { font: inherit; font-size: 16px; padding: 10px 12px; background: #000; color: var(--fg); border: 2px solid #555; min-width: 0; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input[name=goal] { flex: 1 1 280px; }
+  button { font: inherit; font-size: 16px; padding: 10px 18px; background: var(--accent); color: #000; border: 0; cursor: pointer; }
+  button:disabled { background: #555; color: #999; cursor: default; }
+  .tiles { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tile { width: 132px; height: 132px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; background: #1f1f1f; }
+  .tile.hot { background: var(--bad); }
+  .tile.cool { background: var(--ok); color: #000; }
+  .tile .n { font-size: 48px; font-weight: 300; line-height: 1; }
+  .tile .l { font-size: 13px; }
+  .post { border-top: 1px solid var(--line); padding: 14px 0; }
+  .post .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .chan { font-size: 13px; padding: 2px 8px; background: #2a2a2a; }
+  .topic { font-size: 20px; font-weight: 300; }
+  .drafts { font-size: 13px; color: var(--dim); }
+  .drafts.first { color: var(--ok); }
+  .text { margin: 8px 0 0; line-height: 1.45; white-space: pre-wrap; }
+  .warn { color: var(--bad); font-size: 14px; margin: 6px 0 0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { border-top: 1px solid var(--line); padding: 10px 0; line-height: 1.4; }
+  .who { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); display: block; }
+  .empty { color: var(--dim); }
+  .status { color: var(--dim); min-height: 1.4em; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <p class="app">CORNER DESK</p>
+  <h1 id="biz">marketing desk</h1>
+  <p class="sub">A planner, a writer and a reviewer that share one memory in Meko. Lessons are taught once and reach every draft after.</p>
+
+  <form id="run">
+    <input name="goal" value="fill the Saturday rush" aria-label="This week's goal" />
+    <button type="submit" id="run-btn">run the week</button>
+  </form>
+  <p class="status" id="status" aria-live="polite"></p>
+
+  <h2>reviewer rejections, by week</h2>
+  <div class="tiles" id="weeks"><p class="empty">No weeks yet. Run one.</p></div>
+
+  <div class="grid">
+    <section>
+      <h2 id="posts-title">this week's posts</h2>
+      <div id="posts"><p class="empty">The posts the team writes show here.</p></div>
+      <h2>how did a post do?</h2>
+      <form id="result">
+        <select name="topic" aria-label="Post"></select>
+        <input name="outcome" placeholder="for example: flopped, 3 comments" aria-label="How it did" />
+        <button type="submit">save to Meko</button>
+      </form>
+    </section>
+    <section>
+      <h2>shared lessons</h2>
+      <ul id="lessons"><li class="empty">Lessons the reviewer saves to Meko show here.</li></ul>
+      <h2>results</h2>
+      <ul id="results"><li class="empty">Results you record show here. The planner reads them.</li></ul>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  function render(s) {
+    $('biz').textContent = s.business.name.toLowerCase();
+    if (s.weeks.length) {
+      $('weeks').innerHTML = s.weeks.map((w) => `<div class="tile ${w.rejections ? 'hot' : 'cool'}"><span class="n">${w.rejections}</span><span class="l">week ${w.week}<br>${esc(w.goal)}</span></div>`).join('');
+      const last = s.weeks[s.weeks.length - 1];
+      $('posts-title').textContent = `week ${last.week}'s posts`;
+      $('posts').innerHTML = last.posts.map((p) => `
+        <div class="post">
+          <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
+          <span class="drafts ${p.drafts === 1 ? 'first' : ''}">${p.drafts === 1 ? 'right first time' : `${p.drafts} drafts`}</span></div>
+          <p class="text">${esc(p.draft)}</p>
+          ${p.problems.length ? `<p class="warn">Reviewer still objects: ${esc(p.problems.join(' '))}</p>` : ''}
+        </div>`).join('');
+      $('result').topic.innerHTML = last.posts.map((p) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
+    }
+    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}</span>${esc(l.text)}</li>`).join('');
+    if (s.results.length) $('results').innerHTML = s.results.map((r) => `<li><span class="who">owner</span>${esc(r.topic)}: ${esc(r.outcome)}</li>`).join('');
+  }
+
+  async function call(path, data) {
+    const res = await fetch(path, data ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : undefined);
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.statusText);
+    return out;
+  }
+
+  $('run').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('run-btn').disabled = true;
+    $('status').textContent = 'The team is planning, writing and reviewing…';
+    try {
+      const s = await call('/api/week', { goal: $('run').goal.value });
+      render(s);
+      const w = s.weeks[s.weeks.length - 1];
+      $('status').textContent = `Week ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.`;
+    } catch (err) {
+      $('status').textContent = err.message;
+    } finally {
+      $('run-btn').disabled = false;
+    }
+  });
+
+  $('result').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      render(await call('/api/result', { topic: $('result').topic.value, outcome: $('result').outcome.value }));
+      $('result').outcome.value = '';
+      $('status').textContent = 'Saved to Meko. The planner reads it next week.';
+    } catch (err) {
+      $('status').textContent = err.message;
+    }
+  });
+
+  call('/api/state').then(render).catch(() => {});
+</script>
+</body>
+</html>

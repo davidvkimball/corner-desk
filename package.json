@@ -6,6 +6,8 @@
   "description": "Corner Desk: a small-business marketing team of AI agents that learn from each other through shared Meko memory.",
   "license": "MIT",
   "scripts": {
+    "start": "node scripts/start.ts",
+    "start:demo": "node scripts/start.ts --demo",
     "demo": "node scripts/demo.ts",
     "week": "node scripts/week.ts",
     "test": "node --test \"test/*.test.ts\"",

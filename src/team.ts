@@ -69,7 +69,7 @@ export async function recordResult(meko: ContextStore, post: PlannedPost, outcom
 
 export async function plan(llm: LLM, meko: ContextStore, business: Business, goal: string, count = 3): Promise<{ posts: PlannedPost[]; context: MemoryHit[] }> {
   const context = dedupe([
-    ...(await meko.search(`results what worked ${goal}`, AGENTS.planner, 6)),
+    ...(await meko.search(`Result: what worked and what flopped, ${goal}`, AGENTS.planner, 6)),
     ...(await meko.search(`${business.name} customers audience ${goal}`, AGENTS.planner, 6)),
   ]);
   const reply = await llm.complete({

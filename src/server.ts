@@ -1,0 +1,76 @@
+// A small dashboard for the team: run a week, record a result, and watch the
+// lessons and the rejection count. No framework: node:http and one HTML page.
+//
+//   pnpm start            # real: needs MEKO_TOKEN and ANTHROPIC_API_KEY (see README)
+//   pnpm start:demo       # offline: in-memory Meko and the scripted model
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { readFileSync } from 'node:fs';
+import type { ContextStore } from './meko.ts';
+import type { LLM } from './llm.ts';
+import { AGENTS, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
+
+export interface TeamState {
+  business: Business;
+  weeks: WeekReport[];
+  results: { topic: string; outcome: string }[];
+  lessons: { text: string; agent: string }[];
+}
+
+export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string }): Server {
+  const state: TeamState = { business: deps.business, weeks: [], results: [], lessons: [] };
+  const page = deps.page ?? readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  let busy = false;
+  let taught = false;
+
+  const json = (res: import('node:http').ServerResponse, status: number, data: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));
+  };
+
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (req.method === 'GET' && url.pathname === '/') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+      } else if (req.method === 'GET' && url.pathname === '/api/state') {
+        json(res, 200, state);
+      } else if (req.method === 'POST' && url.pathname === '/api/week') {
+        if (busy) return json(res, 409, { error: 'A week is already running.' });
+        busy = true;
+        try {
+          const { goal } = (await body(req)) as { goal?: string };
+          if (!taught) {
+            await teachBusiness(deps.meko, deps.business);
+            taught = true;
+          }
+          const report = await runWeek(deps.llm, deps.meko, deps.business, (goal ?? '').trim() || 'bring in new customers this week', state.weeks.length + 1);
+          state.weeks.push(report);
+          for (const l of report.lessonsSaved) state.lessons.push({ text: l, agent: AGENTS.reviewer });
+          json(res, 200, state);
+        } finally {
+          busy = false;
+        }
+      } else if (req.method === 'POST' && url.pathname === '/api/result') {
+        const { topic, outcome } = (await body(req)) as { topic?: string; outcome?: string };
+        const last = state.weeks.at(-1);
+        const post: PlannedPost | undefined = last?.posts.find((p) => p.plan.topic === topic)?.plan;
+        if (!post || !outcome?.trim()) return json(res, 400, { error: 'Pick a post from the latest week and say how it did.' });
+        await recordResult(deps.meko, post, outcome.trim());
+        state.results.push({ topic: post.topic, outcome: outcome.trim() });
+        json(res, 200, state);
+      } else {
+        json(res, 404, { error: 'Not found' });
+      }
+    } catch (e) {
+      json(res, 500, { error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+}
+
+async function body(req: IncomingMessage): Promise<unknown> {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 100_000) throw new Error('Request too large.');
+  }
+  return raw ? JSON.parse(raw) : {};
+}
