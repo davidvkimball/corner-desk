@@ -113,7 +113,7 @@ export class HttpMeko implements ContextStore {
 
   private async tool<T>(name: string, args: Record<string, unknown>): Promise<T> {
     const f: Fetch = this.opts.fetch ?? (globalThis.fetch as unknown as Fetch);
-    const headers: Record<string, string> = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-06-18' };
     if (this.opts.token) headers.Authorization = `Bearer ${this.opts.token}`;
     let res: Awaited<ReturnType<Fetch>>;
     try {
