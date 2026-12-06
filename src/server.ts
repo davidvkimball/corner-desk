@@ -16,7 +16,7 @@ export interface TeamState {
   lessons: { text: string; agent: string }[];
 }
 
-export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string }): Server {
+export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string; weeksBefore?: number; onWeek?: (report: WeekReport) => void }): Server {
   const state: TeamState = { business: deps.business, weeks: [], results: [], lessons: [] };
   const page = deps.page ?? readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   let busy = false;
@@ -52,8 +52,9 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
             await teachBusiness(deps.meko, deps.business);
             taught = true;
           }
-          const report = await runWeek(deps.llm, deps.meko, deps.business, (goal ?? '').trim() || 'bring in new customers this week', state.weeks.length + 1);
+          const report = await runWeek(deps.llm, deps.meko, deps.business, (goal ?? '').trim() || 'bring in new customers this week', (deps.weeksBefore ?? 0) + state.weeks.length + 1);
           state.weeks.push(report);
+          deps.onWeek?.(report);
           for (const l of report.lessonsSaved) state.lessons.push({ text: l, agent: AGENTS.reviewer });
           json(res, 200, state);
         } finally {
