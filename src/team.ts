@@ -151,7 +151,7 @@ export async function review(llm: LLM, meko: ContextStore, business: Business, p
   ]);
   const prompt = `${post.channel} draft:\n<draft>\n${draft}\n</draft>\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`;
   const reply = await llm.complete({
-    system: `You review marketing drafts for ${business.name} before they go out. Check them against the shared memory's facts and rules, and every price against the menu passages from the knowledge base. If a mistake is the kind a writer could repeat, add one short general lesson for writers. Reply with JSON only.`,
+    system: `You review marketing drafts for ${business.name} before they go out. Check them against the shared memory's facts, rules and lessons, and every price against the menu passages from the knowledge base. Reject a draft only when it breaks one of those (a wrong fact, a broken rule or lesson, a price not on the menu); pass it otherwise, even if you would have worded it differently, and list no problems for a passed draft. If a mistake is the kind a writer could repeat, add one short general lesson for writers. Reply with JSON only.`,
     prompt,
   });
   return { ...toReview(parseJson<Record<string, unknown>>(reply)), raw: { prompt, reply } };
