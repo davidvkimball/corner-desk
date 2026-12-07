@@ -10,7 +10,8 @@
   },
   "scripts": {
     "start": "node scripts/start.ts",
-    "start:demo": "node scripts/start.ts --demo",
+    "start:demo": "node scripts/start.ts --demo --seed",
+    "start:empty": "node scripts/start.ts --demo",
     "demo": "node scripts/demo.ts",
     "week": "node scripts/week.ts",
     "test": "node --test \"test/*.test.ts\"",

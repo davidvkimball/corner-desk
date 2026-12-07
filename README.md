@@ -42,7 +42,8 @@ Needs Node 22.18 or newer (the scripts run `.ts` files directly) and pnpm.
 
 ```sh
 pnpm install
-pnpm start:demo  # dashboard at http://127.0.0.1:4600 on an in-memory Meko with a scripted model
+pnpm start:demo  # dashboard at http://127.0.0.1:4600 on an in-memory Meko with a scripted model,
+                 # opened on the three-cycle story (pnpm start:empty starts from nothing)
 pnpm demo      # the same three campaign cycles for Alder Street Bakery, in the terminal
 pnpm test
 pnpm typecheck

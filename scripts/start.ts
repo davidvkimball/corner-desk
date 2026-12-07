@@ -6,6 +6,7 @@ import { HttpMeko, MemoryMeko } from '../src/meko.ts';
 import { ClaudeLLM } from '../src/llm.ts';
 import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
 import type { Business, WeekReport } from '../src/team.ts';
+import { seedStory } from './seed.ts';
 
 const business: Business = process.env.BUSINESS ? JSON.parse(readFileSync(process.env.BUSINESS, 'utf8')) : SAMPLE_BUSINESS;
 // --demo, or no MEKO_TOKEN: everything in memory. MEKO_TOKEN without ANTHROPIC_API_KEY: the real Meko
@@ -22,6 +23,9 @@ const STATE = scripted ? '.corner-desk-last-week-scripted.json' : '.corner-desk-
 const weeksBefore = !demo && existsSync(STATE) ? Number((JSON.parse(readFileSync(STATE, 'utf8')) as { week?: number }).week ?? 0) : 0;
 const onWeek = demo ? undefined : (r: WeekReport) => writeFileSync(STATE, JSON.stringify({ week: r.week, posts: r.posts.map((p) => p.plan) }, null, 2));
 
-createApp({ meko, llm, business, weeksBefore, onWeek }).listen(port, '127.0.0.1', () => {
+// --seed (offline only): open on the finished three-cycle story instead of an empty page.
+const seed = demo && process.argv.includes('--seed');
+createApp({ meko, llm, business, weeksBefore, onWeek }).listen(port, '127.0.0.1', async () => {
+  if (seed) await seedStory(`http://127.0.0.1:${port}`).catch((e) => console.warn(`Could not run the demo story: ${(e as Error).message}`));
   console.log(`Corner Desk for ${business.name}: http://127.0.0.1:${port}/ (${demo ? 'offline demo: in-memory Meko, scripted model' : scripted ? 'Meko local + scripted model (no ANTHROPIC_API_KEY)' : 'Meko local + Claude'})`);
 });
