@@ -8,5 +8,12 @@
     "No same-day promises: most repairs take 2 to 4 days.",
     "Brand voice: friendly and practical, plain words, no hype."
   ],
-  "menu": "# Spoke & Sprocket price list\n\n## Repairs\n\n- Flat tire fix: $15.00 plus tube\n- Basic tune-up: $85.00\n- Full overhaul: $220.00\n\n## Fitting\n\n- Saddle and bar fit: $40.00\n"
+  "menu": "# Spoke & Sprocket price list\n\n## Repairs\n\n- Flat tire fix: $15.00 plus tube\n- Basic tune-up: $85.00\n- Full overhaul: $220.00\n\n## Fitting\n\n- Saddle and bar fit: $40.00\n",
+  "houseRules": [
+    "Never use these words: epic, awesome, beast, shred, ultimate, game-changer.",
+    "No emoji anywhere in a post.",
+    "Every post names the mechanic who does the work: Dana does tune-ups and overhauls, Luis does flats and fittings.",
+    "Length caps: Instagram and Facebook 70 words, Google Business 50 words, Email 120 words.",
+    "Every post ends with how to book: call the shop or stop by; never mention online booking."
+  ]
 }

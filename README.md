@@ -7,17 +7,32 @@ The agents never pass what they learn to each other directly. Everything one of 
 - The **owner** teaches the business once: hours, what it does not offer, brand voice, best sellers, and the menu with prices (in Meko's knowledge base).
 - The **planner** reads what worked and what flopped before planning the week's posts.
 - The **writer** reads the facts and every lesson the reviewer has saved before drafting.
-- The **reviewer** checks each draft against the facts. When it catches a mistake a writer could repeat ("never offer delivery, we are pickup only"), it saves a one-line lesson to Meko.
+- The **reviewer** checks each draft against the facts and against the owner's **house rules**, a short style guide that only the reviewer is given (see below). When it catches a mistake a writer could repeat ("no emoji; name the baker on duty"), it saves a one-line lesson to Meko.
 - The **owner** reports results ("the giveaway flopped"), which the planner reads next week.
 
-So a lesson is taught once and reaches every future draft, and the team's rejection count falls cycle over cycle. That number is the point of the demo:
+So a lesson is taught once and reaches every future draft, and the team's rejection count falls cycle over cycle. That number is the point of the demo. A real run with Claude (`claude-sonnet-5-5`) and Meko local on 2026-12-07, three campaign cycles in a fresh datapack:
 
-```
-Cycle 1: Reviewer rejections: 3   (three lessons saved to Meko)
-Cycle 2: Reviewer rejections: 0   (the writer read them first; a clean cycle proves them,
-                                   so they are promoted to Meko's collective memory)
-Cycle 3: Reviewer rejections: 0   (the writer now reads them from collective memory)
-```
+| Cycle | Goal | Rejections | Lessons saved | Tokens per approved post | Model calls | Meko searches |
+|---|---|---|---|---|---|---|
+| 1 | fill the Saturday rush | 2 | 2 | 5,365 | 11 | 53 |
+| 2 | fill the Saturday rush | 0 | 0 (both promoted to collective memory) | 3,377 | 7 | 31 |
+| 3 | sell out the sourdough | 0 | 0 | 3,422 | 7 | 31 |
+
+Token counts are the API's own usage reports. Tokens per approved post fell 37% from cycle 1 to cycle 2 and then held flat: once the writer has the lessons there are no redrafts left to save, so cycle 3 (a new goal) costs about what cycle 2 did. Every one of the nine approved posts follows all five house rules, though the writer was never shown them. Cycle 1's third post already passed first time, because the writer read the two lessons the reviewer had saved minutes earlier on the first two posts.
+
+## House rules: what only the reviewer knows
+
+The owner's facts (hours, pickup only, the menu) go into Meko, so the writer reads them before every draft. In an earlier real run that was the whole rulebook, and Claude never broke it: 0 rejections in every cycle, nothing for the reviewer to teach, and tokens per approved post that rose a little each cycle (2,151, 2,571, 2,659) as the datapack grew.
+
+A real bakery has more rules than facts. The owner's style guide (`houseRules` in the business file) goes to the reviewer only. It never goes into Meko, and never into the writer's or the planner's prompt (a test checks both). Alder Street Bakery's:
+
+- Never use these words: artisanal, indulge, treat yourself, decadent, mouthwatering, irresistible.
+- No emoji anywhere in a post.
+- Every post names at least one baker by first name: Mira bakes Saturday and Sunday, Theo bakes Tuesday to Friday.
+- Length caps: Instagram and Facebook 70 words, Google Business 50 words, Email 120 words.
+- At most two hashtags, and only on Instagram.
+
+The reviewer judges each draft against them (it is given the draft's measured word count, so a length cap is judged on the real number) and rejects a draft only when it breaks one. Because writers never see the rules, a lesson about one has to state the rule in full. In the real run the reviewer sent back the first Instagram draft and the first email, and its two lessons ("Never use emoji in any post. Every post must name at least one baker by first name (Mira bakes Saturday and Sunday, Theo bakes Tuesday to Friday)...", and "Keep emails to 120 words or fewer...") reached every later draft through Meko. No draft ever used a banned word, so that rule was never taught. (The reviewer's own decision trace in Meko records its prompt, house rules included; the writer never searches conversations, and the planner keeps only its own past plans from conversation search.)
 
 ## Two campaign cycles that learn the customer
 
@@ -28,7 +43,7 @@ In the offline demo (`pnpm demo`, a scripted model), the first campaign for "fil
 | The owner: the giveaway flopped (3 comments, no new customers) | The planner dropped the giveaway for sourdough preorders |
 | A customer: "came by at 11 and the cardamom buns were sold out again" | A new post: the buns sell out by 10 AM on Saturdays, so come early |
 | The owner rewrote a sign-off before posting | Every post signs off the owner's way |
-| The reviewer caught delivery, "open every day" and a superlative | Zero rejections; the lessons were promoted to collective memory |
+| The reviewer caught delivery (a fact) and two house rules only it holds: hype words and an emoji | Zero rejections; the lessons were promoted to collective memory |
 
 ![Dashboard after three weeks](docs/dashboard.png)
 
@@ -58,7 +73,7 @@ pnpm typecheck
 5. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`
 6. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log. With a real Meko, the dashboard links straight into Meko's web UI (same address as the API, turn it on with `meko ui start`): each agent's decision trace for the week, the posts file, the menu, and every memory by agent.
 
-Another business: `BUSINESS=examples/bike-shop.json pnpm start` (or with `week.ts`) runs the same team for a bike repair shop, in its own datapack. Write your own file with the same shape: name, what, facts and a Markdown price list.
+Another business: `BUSINESS=examples/bike-shop.json pnpm start` (or with `week.ts`) runs the same team for a bike repair shop, in its own datapack. Write your own file with the same shape: name, what, facts, a Markdown price list, and the house rules only the reviewer is given.
 
 No Anthropic key? With only `MEKO_TOKEN` set, `pnpm start` and `week.ts` run the real Meko with the scripted model (in a separate datapack, "Alder Street Bakery (scripted)"), so you can watch the memories, lessons, promotion, decision traces and artifacts land in `meko ui` without any model calls.
 
@@ -78,7 +93,7 @@ A reviewer lesson starts as one agent's memory. When a week goes by with every p
 
 ## Tokens: learning costs less
 
-Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) cycle 1 takes 13 calls (about 1,690 tokens per approved post), cycle 2 takes 7 (about 1,130, a 33% drop) and cycle 3 about 1,060. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (63 to 30 in the demo).
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the real run (table at the top) cycle 1 took 11 calls and 5,365 tokens per approved post, cycle 2 took 7 calls and 3,377 (37% less), and cycle 3 took 7 calls and 3,422. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) cycle 1 takes 13 calls (about 2,070 estimated tokens per approved post), cycle 2 takes 7 (about 1,330) and cycle 3 about 1,250. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (53 to 31 in the real run, 63 to 30 in the demo).
 
 ## Decision traces in Meko
 
@@ -95,7 +110,7 @@ Each week every agent gets its own Meko conversation ("Alder Street Bakery, week
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
 - `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`, and a meter that counts each week's tokens.
 - `src/server.ts` and `public/index.html`: the dashboard (node:http, one page, no framework).
-- `src/offline.ts`: a scripted model for the demo and tests. It writes like a careless new hire and only stops when a lesson in memory tells it to, so any learning in the demo has to come through the store.
+- `src/offline.ts`: a scripted model for the demo and tests, and the sample bakery with its house rules. It writes like a careless new hire and only stops when a lesson in memory tells it to, so any learning in the demo has to come through the store.
 
 ## License
 

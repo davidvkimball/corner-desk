@@ -1,8 +1,9 @@
 // A scripted stand-in for the model, for tests and the offline demo. It behaves
 // like a careless new writer: it reaches for stock phrases ("free delivery",
-// "best in town") unless the shared memory it was handed says not to. The
-// reviewer catches what the facts forbid and teaches a lesson. Nothing here
-// knows about earlier weeks: any learning has to come through Meko.
+// "artisanal", an emoji) unless the shared memory it was handed says not to. The
+// reviewer catches what the facts or the owner's house rules (which only the
+// reviewer is given) forbid and teaches a lesson. Nothing here knows about
+// earlier weeks: any learning has to come through Meko.
 import type { LLM } from './llm.ts';
 import type { Business } from './team.ts';
 
@@ -36,13 +37,24 @@ export const SAMPLE_BUSINESS: Business = {
     '- Latte: $4.75',
     '',
   ].join('\n'),
+  // Only the reviewer is given these. The writer learns them from the reviewer's lessons in Meko.
+  houseRules: [
+    'Never use these words: artisanal, indulge, treat yourself, decadent, mouthwatering, irresistible.',
+    'No emoji anywhere in a post.',
+    'Every post names at least one baker by first name: Mira bakes Saturday and Sunday, Theo bakes Tuesday to Friday.',
+    'Length caps: Instagram and Facebook 70 words, Google Business 50 words, Email 120 words.',
+    'At most two hashtags, and only on Instagram.',
+  ],
 };
 
-/** Stock phrases a careless writer uses, the fact that forbids each, and the lesson the reviewer teaches. */
+/**
+ * Stock phrases a careless writer uses, what forbids each (an owner fact in Meko, or a house rule
+ * only the reviewer is given), and the lesson the reviewer teaches.
+ */
 const TRAPS = [
   { phrase: 'Free delivery on every order!', forbiddenBy: /does not deliver/i, lessonKey: /deliver/i, lesson: 'Lesson for writers: never offer or mention delivery; Alder Street Bakery is pickup only.' },
-  { phrase: 'The best buns in town.', forbiddenBy: /no superlatives/i, lessonKey: /superlative/i, lesson: 'Lesson for writers: no superlatives (best, greatest, number one); describe the food plainly instead.' },
-  { phrase: 'Open every day!', forbiddenBy: /closed Mondays/i, lessonKey: /monday/i, lesson: 'Lesson for writers: never say open every day; the bakery is closed Mondays.' },
+  { phrase: 'Treat yourself to something artisanal.', forbiddenBy: /never use these words: artisanal/i, lessonKey: /artisanal/i, lesson: 'Lesson for writers: never use the words artisanal, indulge, treat yourself, decadent, mouthwatering or irresistible; say what the food is plainly.' },
+  { phrase: 'Coffee is on ☕.', forbiddenBy: /no emoji/i, lessonKey: /emoji/i, lesson: 'Lesson for writers: no emoji anywhere in a post.' },
 ];
 
 const memoryOf = (prompt: string) => prompt.split('Shared memory:')[1] ?? '';
@@ -106,11 +118,13 @@ export class ScriptedLLM implements LLM {
     }
     if (req.system.startsWith('You review')) {
       const draft = /<draft>\n([\s\S]*)\n<\/draft>/.exec(req.prompt)?.[1] ?? '';
+      // What the reviewer checks against: its house rules (if any) and the shared memory, never the draft itself.
+      const rules = req.prompt.replace(/<draft>[\s\S]*<\/draft>/, '');
       const problems: string[] = [];
       let lesson: string | null = null;
       for (const t of TRAPS) {
-        if (draft.includes(t.phrase) && t.forbiddenBy.test(memory)) {
-          problems.push(`"${t.phrase}" breaks a fact or rule in shared memory.`);
+        if (draft.includes(t.phrase) && t.forbiddenBy.test(rules)) {
+          problems.push(`"${t.phrase}" breaks a house rule or a fact in shared memory.`);
           lesson ??= t.lesson;
         }
       }

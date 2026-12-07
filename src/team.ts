@@ -13,6 +13,12 @@ export interface Business {
   facts: string[];
   /** A Markdown menu with prices, kept in Meko's knowledge base. */
   menu?: string;
+  /**
+   * The owner's house rules (brand and style guide), handed to the reviewer only. They never go
+   * into Meko or into the writer's or planner's prompts: the writer learns a rule only when the
+   * reviewer rejects a draft that breaks it and saves the lesson to Meko.
+   */
+  houseRules?: string[];
 }
 
 export interface PlannedPost {
@@ -234,9 +240,13 @@ export async function review(llm: LLM, meko: ContextStore, business: Business, p
     ...(await kb(meko, `menu prices ${post.topic} ${draft}`, AGENTS.reviewer, 3, conv)),
     ...(await kb(meko, `lesson for writers rules never always claims ${draft}`, AGENTS.reviewer, 4, conv)),
   ]).filter((h) => !fromCustomer(h)); // customer words never count as a rule to check against
-  const prompt = `${post.channel} draft:\n<draft>\n${draft}\n</draft>\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`;
+  const rules = business.houseRules?.length
+    ? `\n\nHouse rules (the owner's style guide, given to you only; writers never see it):\n${business.houseRules.map((r) => `- ${r}`).join('\n')}`
+    : '';
+  // The word count is measured, not left to the model, so a length rule is judged on the real number.
+  const prompt = `${post.channel} draft (${wordCount(draft)} words):\n<draft>\n${draft}\n</draft>${rules}\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`;
   const reply = await llm.complete({
-    system: `You review marketing drafts for ${business.name} before they go out. Check them against the shared memory's facts, rules and lessons, and every price against the menu passages from the knowledge base. Reject a draft only when it breaks one of those (a wrong fact, a broken rule or lesson, a price not on the menu); pass it otherwise, even if you would have worded it differently, and list no problems for a passed draft. If a mistake is the kind a writer could repeat, add one short general lesson for writers. Reply with JSON only.`,
+    system: `You review marketing drafts for ${business.name} before they go out. Check them against ${rules ? "the owner's house rules, " : ''}the shared memory's facts, rules and lessons, and every price against the menu passages from the knowledge base. Reject a draft only when it breaks one of those (${rules ? 'a broken house rule, ' : ''}a wrong fact, a broken rule or lesson, a price not on the menu); pass it otherwise, even if you would have worded it differently, and list no problems for a passed draft. If a mistake is the kind a writer could repeat, add one short general lesson for writers.${rules ? ' Writers never see the house rules, so a lesson about one must state the rule in full (the exact words, numbers or names), not point to it.' : ''} Reply with JSON only.`,
     prompt,
   });
   return { ...toReview(parseJson<Record<string, unknown>>(reply)), raw: { prompt, reply } };
@@ -306,7 +316,7 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
       }
       const reviewTurn = { input: r.raw?.prompt ?? draft, output: r.raw?.reply ?? (r.ok ? 'ok' : r.problems.join(' ')) };
       if (r.ok) {
-        await turn('reviewer', { ...reviewTurn, reasoning: 'Passed: nothing in the draft breaks a fact or rule in shared memory.' });
+        await turn('reviewer', { ...reviewTurn, reasoning: `Passed: nothing in the draft breaks ${business.houseRules?.length ? 'a house rule or ' : ''}a fact or rule in shared memory.` });
         problems = [];
         break;
       }
@@ -403,6 +413,8 @@ function readFrom(context: MemoryHit[]): string {
   }
   return `Read ${context.length} items from Meko first: ${Object.entries(n).map(([a, k]) => (a === 'knowledge' ? `${k} from the knowledge base` : a === 'collective' ? `${k} from collective memory` : a === 'past decision' ? `${k} past decision${k === 1 ? '' : 's'} from earlier conversations` : `${k} from the ${a}`)).join(', ')}.`;
 }
+
+const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 
