@@ -371,7 +371,7 @@ test('HttpMeko promotes through memory_promote and reads promoted chunks back as
     return { ok: false, status: 404, text: async () => '{}' };
   };
   const meko = new HttpMeko({ datapack: 'Bakery', fetch });
-  assert.deepEqual(await meko.promote(['m-1', 'm-2'], 'reviewer', 'conv-r'), ['m-1']);
+  assert.deepEqual(await meko.promote(['m-1', 'm-2'], 'reviewer', 'conv-r'), { promoted: ['m-1'] });
   const call = sent.find((s) => s.url.endsWith('/mcp'))!.body as { method: string; params: { name: string; arguments: Record<string, unknown> } };
   assert.equal(call.params.name, 'memory_promote');
   assert.deepEqual(call.params.arguments, { memory_ids: ['m-1', 'm-2'], agent_id: 'reviewer', conversation_id: 'conv-r', datapack_id: 'dp-1' });
@@ -380,4 +380,18 @@ test('HttpMeko promotes through memory_promote and reads promoted chunks back as
   assert.deepEqual(hits[0], { id: 'm-1', memory: 'Lesson for writers: pickup only.', score: 0.8, agentId: 'reviewer', collective: true });
   assert.equal(hits[1].agentId, 'knowledge');
   assert.equal(hits[1].collective, undefined);
+});
+
+test('a promotion Meko stops partway still reports the lessons it moved', async () => {
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : {};
+    if (url.endsWith('/api/v1/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ datapack_id: 'dp-1', datapack_name: 'Bakery' }] }) };
+    // Meko's partial error (mcp/server.go withDone): error and detail with inserted_ids beside them.
+    const text = JSON.stringify({ error: 'context_engine_unavailable', detail: 'The context engine is starting.', inserted_ids: ['m-1'], not_found_ids: [] });
+    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text }], isError: true } }) };
+  };
+  const meko = new HttpMeko({ datapack: 'Bakery', fetch });
+  const r = await meko.promote(['m-1', 'm-2'], 'reviewer', 'conv-r');
+  assert.deepEqual(r.promoted, ['m-1']);
+  assert.match(r.error ?? '', /context_engine_unavailable/);
 });

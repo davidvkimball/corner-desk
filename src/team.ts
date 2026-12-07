@@ -245,13 +245,15 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
   // promote them to the datapack's collective memory, the knowledge every agent relies on.
   const promoted: string[] = [];
   const clean = rejections === 0 && results.length > 0 && results.every((r) => r.reviewed && r.drafts === 1 && !r.problems.length && !r.error);
+  if (clean && meko.promote && !conv.reviewer) traceError ??= 'Proven lessons were not promoted: the reviewer has no Meko conversation this week.';
   if (clean && meko.promote && conv.reviewer) {
     const proven = new Map<string, string>();
     for (const r of results) for (const h of r.context) if (h.agentId === AGENTS.reviewer && !h.collective && /^lesson\b/i.test(h.memory)) proven.set(h.id, h.memory);
     if (proven.size) {
       await traced(async () => {
-        const done = await meko.promote!([...proven.keys()], AGENTS.reviewer, conv.reviewer!);
-        for (const id of done) if (proven.has(id)) promoted.push(proven.get(id)!);
+        const r = await meko.promote!([...proven.keys()], AGENTS.reviewer, conv.reviewer!);
+        for (const id of r.promoted) if (proven.has(id)) promoted.push(proven.get(id)!);
+        if (r.error) throw new Error(r.error);
       });
       if (promoted.length) await turn('reviewer', { input: `Week ${week}: every post passed first time.`, output: promoted.map((l) => `- ${l}`).join('\n'), reasoning: `Promoted ${promoted.length} proven lesson${promoted.length === 1 ? '' : 's'} to collective memory: the writer read ${promoted.length === 1 ? 'it' : 'them'} and made none of those mistakes all week.` });
     }
@@ -303,7 +305,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'nu
 /** True when shared memory already holds this lesson, word for word or very nearly. */
 async function known(meko: ContextStore, lesson: string): Promise<boolean> {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  const hits = [...(await meko.search(lesson, AGENTS.reviewer, 3)), ...(await kb(meko, lesson, AGENTS.reviewer, 3)).filter((h) => h.collective)];
+  const hits = [...(await meko.search(lesson, AGENTS.reviewer, 3)), ...(await kb(meko, lesson, AGENTS.reviewer, 8)).filter((h) => h.collective)];
   // Exact, or nearly the same words: a model rephrases the same lesson from week to week.
   const w = (s: string) => new Set(norm(s).split(' ').filter((x) => x.length > 2));
   const mine = w(lesson);

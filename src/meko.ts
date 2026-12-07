@@ -52,9 +52,10 @@ export interface ContextStore {
   knowledge?(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
   /**
    * Promote proven memories to the datapack's collective memory (Meko's memory_promote). They leave
-   * memory search and are found in the knowledge base instead; it can't be undone. Returns the ids promoted.
+   * memory search and are found in the knowledge base instead; it can't be undone. Returns the ids
+   * promoted, and an error when Meko stopped partway (the ids it promoted before that still count).
    */
-  promote?(ids: string[], agentId: string, conversationId: string): Promise<string[]>;
+  promote?(ids: string[], agentId: string, conversationId: string): Promise<{ promoted: string[]; error?: string }>;
   /** Keep a file in the datapack (each week's posts); returns its SHA-256. */
   artifact?(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string>;
 }
@@ -172,7 +173,7 @@ export class HttpMeko implements ContextStore {
     const err = out && typeof out === 'object' && 'error' in out ? (out as { error: string; detail?: string }) : undefined;
     // A few of Meko's legacy paths reply in plain text: "Error: ...".
     if (!res.ok || msg.error || msg.result?.isError || err || /^Error:/.test(body)) {
-      throw new Error(`Meko ${name} failed (${res.status}): ${msg.error?.message ?? (err ? `${err.error} ${err.detail ?? ''}`.trim() : body.slice(0, 300))}`);
+      throw Object.assign(new Error(`Meko ${name} failed (${res.status}): ${msg.error?.message ?? (err ? `${err.error} ${err.detail ?? ''}`.trim() : body.slice(0, 300))}`), { reply: out });
     }
     return out as T;
   }
@@ -229,11 +230,19 @@ export class HttpMeko implements ContextStore {
     return r.content_hash ?? '';
   }
 
-  async promote(ids: string[], agentId: string, conversationId: string): Promise<string[]> {
-    if (!ids.length) return [];
+  async promote(ids: string[], agentId: string, conversationId: string): Promise<{ promoted: string[]; error?: string }> {
+    if (!ids.length) return { promoted: [] };
     const datapack_id = await this.datapack();
-    const r = await this.tool<{ inserted_ids?: string[] }>('memory_promote', { memory_ids: ids, agent_id: agentId, conversation_id: conversationId, datapack_id });
-    return r.inserted_ids ?? [];
+    try {
+      const r = await this.tool<{ inserted_ids?: string[] }>('memory_promote', { memory_ids: ids, agent_id: agentId, conversation_id: conversationId, datapack_id });
+      return { promoted: r.inserted_ids ?? [] };
+    } catch (e) {
+      // A partial failure still reports what it promoted (memory_promote's error carries inserted_ids,
+      // possibly under "done"); those memories have left memory search for good, so keep them.
+      const reply = (e as { reply?: unknown }).reply as { inserted_ids?: unknown; done?: { inserted_ids?: unknown } } | undefined;
+      const done = reply && typeof reply === 'object' ? (reply.inserted_ids ?? reply.done?.inserted_ids) : undefined;
+      return { promoted: Array.isArray(done) ? done.filter((x): x is string => typeof x === 'string') : [], error: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   async turn(conversationId: string, agentId: string, turn: Turn): Promise<void> {
@@ -257,7 +266,7 @@ export class MemoryMeko implements ContextStore {
   /** Knowledge passages: one per Markdown section, as Meko chunks a .md file. */
   readonly passages: { id: string; text: string; file: string; agentId?: string }[] = [];
 
-  async promote(ids: string[], _agentId: string, _conversationId: string): Promise<string[]> {
+  async promote(ids: string[], _agentId: string, _conversationId: string): Promise<{ promoted: string[]; error?: string }> {
     const done: string[] = [];
     for (const id of ids) {
       const i = this.memories.findIndex((m) => m.id === id);
@@ -266,7 +275,7 @@ export class MemoryMeko implements ContextStore {
       this.passages.push({ id: m.id, text: m.memory, file: '', agentId: m.agentId });
       done.push(id);
     }
-    return done;
+    return { promoted: done };
   }
 
   async addKnowledge(file: { filename: string; content: string }): Promise<void> {

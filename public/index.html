@@ -108,7 +108,7 @@
       $('weeks').innerHTML = s.weeks.map((w) => `<div class="tile ${w.rejections ? 'hot' : 'cool'}"><span class="n">${w.rejections}</span><span class="l">week ${w.week}<br>${esc(w.goal)}</span></div>`).join('');
       $('tokens').innerHTML = s.weeks.map((w) => {
         const t = w.tokens;
-        const approved = w.posts.filter((p) => p.reviewed !== false && !p.problems.length && !p.error).length;
+        const approved = w.posts.filter((p) => p.reviewed === true && !p.problems.length && !p.error).length;
         const per = t && approved ? Math.round((t.input + t.output) / approved) : null;
         return `<div class="tile tok"><span class="n">${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</span><span class="l">week ${w.week}${t ? `<br>${t.calls} model calls${t.estimated ? ' (estimated)' : ''}` : ''}${w.context ? `<br>${w.context.searches} Meko searches` : ''}</span></div>`;
       }).join('');
