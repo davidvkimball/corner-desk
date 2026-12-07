@@ -144,7 +144,7 @@
       $('meko-week').innerHTML = links.length ? `Open in Meko: ${links.join('')}` : '';
       $('meko-lessons').hidden = !ui;
       $('meko-lessons').innerHTML = ui ? `<a href="${esc(ui)}/memories" target="_blank">every memory, by agent, in Meko</a>` : '';
-      const trace = !ui && last.trace && last.trace.length ? `<details class="read"><summary>Decision trace, as recorded in Meko (one conversation per agent)</summary><ul>${last.trace.map((t) => t.reasoning.map((r) => `<li><span class="who">${esc(t.agent)}</span>${esc(r)}</li>`).join('')).join('')}</ul></details>` : '';
+      const trace = !ui && last.trace && last.trace.length ? `<details class="read"><summary>Decision trace, as recorded in Meko (one conversation per agent)</summary>${last.traceError ? `<p class="warn">Partly recorded: ${esc(last.traceError)}</p>` : ''}<ul>${last.trace.map((t) => t.reasoning.map((r) => `<li><span class="who">${esc(t.agent)}</span>${esc(r)}</li>`).join('')).join('')}</ul></details>` : '';
       $('plan-read').innerHTML = (last.planContext ? readFirst(last.planContext, false, 'Planner') : '') + trace;
       $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">
@@ -178,7 +178,7 @@
       const s = await call('/api/week', { goal: $('run').goal.value });
       render(s);
       const w = s.weeks[s.weeks.length - 1];
-      $('status').textContent = `Week ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.promoted && w.promoted.length ? ` ${w.promoted.length} proven lesson${w.promoted.length === 1 ? '' : 's'} promoted to collective memory.` : ''}${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
+      $('status').textContent = `Campaign cycle ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.promoted && w.promoted.length ? ` ${w.promoted.length} proven lesson${w.promoted.length === 1 ? '' : 's'} promoted to collective memory.` : ''}${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
     } catch (err) {
       $('status').textContent = err.message;
     } finally {

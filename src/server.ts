@@ -47,7 +47,7 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
       } else if (req.method === 'GET' && url.pathname === '/api/state') {
         json(res, 200, state);
       } else if (req.method === 'POST' && url.pathname === '/api/week') {
-        if (busy) return json(res, 409, { error: 'A week is already running.' });
+        if (busy) return json(res, 409, { error: 'A campaign cycle is already running.' });
         busy = true;
         try {
           const { goal } = (await body(req)) as { goal?: string };
@@ -78,7 +78,7 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         const { topic, outcome } = (await body(req)) as { topic?: string; outcome?: string };
         const last = state.weeks.at(-1);
         const post: PlannedPost | undefined = last?.posts.find((p) => p.plan.topic === topic)?.plan;
-        if (!post || !outcome?.trim()) return json(res, 400, { error: 'Pick a post from the latest week and say how it did.' });
+        if (!post || !outcome?.trim()) return json(res, 400, { error: 'Pick a post from the latest cycle and say how it did.' });
         await recordResult(deps.meko, post, outcome.trim());
         state.results.push({ topic: post.topic, outcome: outcome.trim() });
         json(res, 200, state);
@@ -88,11 +88,11 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         const { index, text } = ((await body(req)) ?? {}) as { index?: unknown; text?: unknown };
         const last = state.weeks.at(-1);
         const post = Number.isInteger(index) ? last?.posts[index as number] : undefined;
-        if (!post || typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Pick a post from the latest week and paste your version.' });
+        if (!post || typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Pick a post from the latest cycle and paste your version.' });
         const mine = text.trim();
         if (mine.length > 3000) return json(res, 400, { error: 'Keep your version under 3,000 characters.' });
         if (mine === post.draft.trim()) return json(res, 200, { ...state, learned: null });
-        if (busy) return json(res, 409, { error: 'A week is running. Try again when it is done.' });
+        if (busy) return json(res, 409, { error: 'A campaign cycle is running. Try again when it is done.' });
         busy = true;
         try {
           // The owner's version is kept even if learning from it fails.
