@@ -405,3 +405,13 @@ test('the setup check runs every Meko call once and reports each step', async ()
   assert.equal(down[0].status, 'fail');
   assert.match(down[0].detail, /meko start/);
 });
+
+test('the example bike shop loads and runs a week', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shop = JSON.parse(readFileSync(new URL('../examples/bike-shop.json', import.meta.url), 'utf8'));
+  const meko = new MemoryMeko();
+  assert.equal(await teachBusiness(meko, shop), shop.facts.length);
+  assert.ok(meko.passages.some((p) => p.text.includes('Basic tune-up: $85.00')));
+  const w = await runWeek(new ScriptedLLM(), meko, shop, 'book more tune-ups', 1);
+  assert.equal(w.posts.length, 3);
+});

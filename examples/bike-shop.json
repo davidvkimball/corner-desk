@@ -1,0 +1,12 @@
+{
+  "name": "Spoke & Sprocket",
+  "what": "a two-person bike repair shop in Port Gable, Washington, open 10 AM to 6 PM, Wednesday to Sunday",
+  "facts": [
+    "Spoke & Sprocket repairs bikes only; it does not sell new bikes.",
+    "Spoke & Sprocket is open 10 AM to 6 PM, Wednesday to Sunday, closed Monday and Tuesday.",
+    "Tune-ups are by appointment; walk-ins only for flat tires.",
+    "No same-day promises: most repairs take 2 to 4 days.",
+    "Brand voice: friendly and practical, plain words, no hype."
+  ],
+  "menu": "# Spoke & Sprocket price list\n\n## Repairs\n\n- Flat tire fix: $15.00 plus tube\n- Basic tune-up: $85.00\n- Full overhaul: $220.00\n\n## Fitting\n\n- Saddle and bar fit: $40.00\n"
+}
