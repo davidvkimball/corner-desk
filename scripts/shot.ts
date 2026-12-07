@@ -16,6 +16,7 @@ const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
 const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 await post('/api/week', { goal: 'fill the Saturday rush' });
 await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments, no new customers' });
+await post('/api/customer', { text: 'Came by at 11 on Saturday and the cardamom buns were sold out again.' });
 await post('/api/week', { goal: 'fill the Saturday rush' });
 await post('/api/week', { goal: 'sell out the sourdough' });
 const profile = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-shot-'));

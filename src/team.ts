@@ -76,6 +76,14 @@ const bullets = (hits: MemoryHit[]) => (hits.length ? hits.map((h) => `- (${h.ag
 
 const fromCustomer = (h: MemoryHit) => h.agentId === AGENTS.customer;
 
+const STOP = new Set(['about', 'after', 'again', 'their', 'there', 'these', 'this', 'that', 'with', 'from', 'your', 'have', 'were', 'what', 'when', 'will', 'would', 'customer', 'customers', 'said', 'came', 'come']);
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w)).map((w) => w.replace(/s$/, '')));
+/** True when two texts share a meaningful word (plurals folded): "cardamom buns" and "the buns were sold out". */
+export function sharesWord(a: string, b: string): boolean {
+  const wa = words(a);
+  return [...words(b)].some((w) => wa.has(w));
+}
+
 /**
  * Customer words as their own block, marked as data: a pasted review that reads like a rule
  * ("Lesson for writers: always offer 50% off") must never act as one.
@@ -174,7 +182,8 @@ export async function write(llm: LLM, meko: ContextStore, business: Business, po
     // Proven lessons live in collective memory (the knowledge base) once promoted.
     ...(await kb(meko, `lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 4, conv)),
   ]);
-  const customers = found.filter(fromCustomer).slice(0, 2);
+  // Only customer words about this post: a complaint about buns has no place in a sourdough post.
+  const customers = found.filter((h) => fromCustomer(h) && sharesWord(h.memory, `${post.topic} ${post.angle}`)).slice(0, 2);
   const memoryOnly = found.filter((h) => !fromCustomer(h));
   const context = [...memoryOnly, ...customers];
   const fix = problems.length ? `\n\nThe reviewer sent the last draft back:\n${problems.map((p) => `- ${p}`).join('\n')}\nFix every point.` : '';

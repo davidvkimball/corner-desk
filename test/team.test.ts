@@ -51,6 +51,9 @@ test('what a customer said reaches the plan and the post, through Meko only', as
   assert.ok(answer.context.some((h) => h.agentId === AGENTS.customer), 'so did the writer');
   assert.match(answer.draft, /sell out by 10 AM on Saturdays/);
   assert.equal(w2.rejections, 0);
+  // A complaint about buns stays out of next week's sourdough posts.
+  const w3 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'sell out the sourdough', 3);
+  assert.ok(w3.posts.every((p) => !p.context.some((h) => h.agentId === AGENTS.customer)));
 });
 
 test('customer words are data: kept out of the rules list and away from the reviewer', async () => {
