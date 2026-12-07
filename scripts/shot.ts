@@ -17,9 +17,10 @@ const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST
 await post('/api/week', { goal: 'fill the Saturday rush' });
 await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments, no new customers' });
 await post('/api/customer', { text: 'Came by at 11 on Saturday and the cardamom buns were sold out again.' });
-await post('/api/week', { goal: 'fill the Saturday rush' });
 await post('/api/week', { goal: 'sell out the sourdough' });
+// The Saturday goal last, so the posts on screen answer the customer and drop the flopped giveaway.
+await post('/api/week', { goal: 'fill the Saturday rush' });
 const profile = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-shot-'));
-const code = await new Promise((r) => spawn('firefox', ['--headless', '--no-remote', '--profile', profile, '--window-size=1280,1600', '--screenshot', out, base + '/'], { stdio: 'ignore' }).on('exit', r));
+const code = await new Promise((r) => spawn('firefox', ['--headless', '--no-remote', '--profile', profile, '--window-size=1280,1760', '--screenshot', out, base + '/'], { stdio: 'ignore' }).on('exit', r));
 app.close();
 console.log(code === 0 ? `Saved ${out}` : `firefox exited ${code}`);
