@@ -44,6 +44,8 @@ pnpm typecheck
 
 Another business: `BUSINESS=examples/bike-shop.json pnpm start` (or with `week.ts`) runs the same team for a bike repair shop, in its own datapack. Write your own file with the same shape: name, what, facts and a Markdown price list.
 
+No Anthropic key? With only `MEKO_TOKEN` set, `pnpm start` and `week.ts` run the real Meko with the scripted model (in a separate datapack, "Alder Street Bakery (scripted)"), so you can watch the memories, lessons, promotion, decision traces and artifacts land in `meko ui` without any model calls.
+
 Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default the business name), `CLAUDE_MODEL` (default `claude-sonnet-5-5`), `BUSINESS` (a JSON file shaped like `SAMPLE_BUSINESS` in `src/offline.ts`).
 
 ## The menu, in Meko's knowledge base

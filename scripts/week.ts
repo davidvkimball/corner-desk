@@ -11,12 +11,15 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { HttpMeko } from '../src/meko.ts';
 import { ClaudeLLM } from '../src/llm.ts';
-import { SAMPLE_BUSINESS } from '../src/offline.ts';
+import { SAMPLE_BUSINESS, ScriptedLLM } from '../src/offline.ts';
 import { recordResult, runWeek, teachBusiness, type Business, type PlannedPost } from '../src/team.ts';
 
 const business: Business = process.env.BUSINESS ? JSON.parse(readFileSync(process.env.BUSINESS, 'utf8')) : SAMPLE_BUSINESS;
-const meko = new HttpMeko({ baseUrl: process.env.MEKO_URL, token: process.env.MEKO_TOKEN, datapack: process.env.MEKO_DATAPACK ?? business.name });
-const STATE = '.corner-desk-last-week.json';
+// Without ANTHROPIC_API_KEY the scripted model stands in (in its own datapack), so Meko can be tried without a key.
+const scripted = !process.env.ANTHROPIC_API_KEY;
+const meko = new HttpMeko({ baseUrl: process.env.MEKO_URL, token: process.env.MEKO_TOKEN, datapack: process.env.MEKO_DATAPACK ?? (scripted ? `${business.name} (scripted)` : business.name) });
+if (scripted) console.log('No ANTHROPIC_API_KEY: using the scripted model with the real Meko.');
+const STATE = scripted ? '.corner-desk-last-week-scripted.json' : '.corner-desk-last-week.json';
 
 const [command, ...args] = process.argv.slice(2);
 if (command === 'plan') {
@@ -24,7 +27,7 @@ if (command === 'plan') {
   const last = existsSync(STATE) ? (JSON.parse(readFileSync(STATE, 'utf8')) as { week: number }) : { week: 0 };
   const added = await teachBusiness(meko, business);
   if (added) console.log(`Taught the team ${added} new facts.`);
-  const report = await runWeek(new ClaudeLLM(), meko, business, goal, last.week + 1);
+  const report = await runWeek(scripted ? new ScriptedLLM() : new ClaudeLLM(), meko, business, goal, last.week + 1);
   writeFileSync(STATE, JSON.stringify({ week: report.week, posts: report.posts.map((p) => p.plan) }, null, 2));
   console.log(`\nWeek ${report.week}: ${goal}`);
   for (const p of report.posts) {

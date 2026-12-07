@@ -3,5 +3,5 @@ dist/
 .env
 .env.*
 *.log
-.corner-desk-last-week.json
+.corner-desk-last-week*.json
 .corner-desk/
