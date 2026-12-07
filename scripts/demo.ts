@@ -21,6 +21,7 @@ const show = (r: WeekReport) => {
   }
   console.log(`  Reviewer rejections: ${r.rejections}`);
   if (r.tokens) console.log(`  Model tokens: ${r.tokens.input + r.tokens.output} over ${r.tokens.calls} calls${r.tokens.estimated ? ' (estimated)' : ''}`);
+  if (r.context) console.log(`  Meko searches: ${r.context.searches}`);
   for (const l of r.lessonsSaved) console.log(`  Saved to Meko by the reviewer: ${l}`);
   console.log();
 };

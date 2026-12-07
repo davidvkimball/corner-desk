@@ -35,6 +35,7 @@ if (command === 'plan') {
   }
   console.log(`\nReviewer rejections: ${report.rejections}`);
   if (report.tokens) console.log(`Model tokens: ${report.tokens.input} in, ${report.tokens.output} out, ${report.tokens.calls} calls`);
+  if (report.context) console.log(`Meko searches: ${report.context.searches}. Meko's own estimate (200 tokens a memory, 1000 a knowledge chunk): sent ${report.context.sent}, saved ${report.context.saved} against sending the whole knowledge base`);
   for (const l of report.lessonsSaved) console.log(`New shared lesson: ${l}`);
   if (report.conversations) console.log(`Decision traces: one Meko conversation per agent (open \`meko ui\`, Conversations).`);
   if (report.traceError) console.log(`Decision trace not recorded: ${report.traceError}`);

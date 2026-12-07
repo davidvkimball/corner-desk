@@ -47,7 +47,7 @@ The owner's menu (`menu` in the business file, Markdown with prices) goes into t
 
 ## Tokens: learning costs less
 
-Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory pays for itself: in the offline demo week 1 takes 13 calls (about 1,450 tokens per approved post) and week 2 takes 7 (about 810), a 44% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows.
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory pays for itself: in the offline demo week 1 takes 13 calls (about 1,450 tokens per approved post) and week 2 takes 7 (about 810), a 44% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (41 to 20 in the demo).
 
 ## Decision traces in Meko
 

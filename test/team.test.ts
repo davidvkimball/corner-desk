@@ -53,7 +53,8 @@ test('HttpMeko speaks Meko local\'s REST API', async () => {
     if (url.endsWith('/api/v1/datapacks') && init.method === 'POST') return reply(201, { datapack_id: 'dp-1', name: body.name });
     if (url.endsWith('/datapacks/dp-1/memories')) return reply(200, { results: [{ id: 'mem-1', memory: body.text, event: 'ADD' }] });
     if (url.endsWith('/datapacks/dp-1/search')) {
-      return reply(200, { results: { knowledge_base: null, memory: [{ id: 'mem-1', memory: 'Pickup only', score: 0.8, agent_id: 'reviewer' }], conversation: null } });
+      // context_search's reply shape (wire.ContextSearch): results plus Meko's token_savings estimate.
+      return reply(200, { results: { knowledge_base: null, memory: [{ id: 'mem-1', memory: 'Pickup only', score: 0.8, agent_id: 'reviewer' }], conversation: null }, token_savings: { total_tokens: 10000, memory: { tokens_sent: 200, tokens_saved: 9800 }, tokens_saved: 9800 } });
     }
     return reply(404, { code: 'NOT_FOUND', message: 'no route' });
   };
@@ -69,6 +70,7 @@ test('HttpMeko speaks Meko local\'s REST API', async () => {
   assert.deepEqual(calls[2].body, { text: 'Pickup only', agent_id: 'reviewer' });
   assert.deepEqual(calls[3].body, { query: 'delivery', limit: 5, agent_id: 'writer', force_source: 'memory' });
   assert.ok(calls.every((c) => c.auth === 'Bearer tok'));
+  assert.deepEqual(meko.savings, { searches: 1, sent: 200, saved: 9800 }, 'keeps Meko\'s token_savings report');
 });
 
 test('HttpMeko reuses an existing datapack and reports server errors', async () => {
@@ -306,4 +308,15 @@ test('metered uses the token counts the model reports when it has them', async (
   await llm.complete({ system: 's', prompt: 'p' });
   await llm.complete({ system: 's', prompt: 'p' });
   assert.deepEqual(count, { input: 100, output: 14, calls: 2, estimated: false });
+});
+
+test('a week reports how many Meko searches it made', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w1 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  assert.ok(w1.context && w2.context);
+  assert.ok(w2.context.searches > 0 && w2.context.searches < w1.context.searches, 'fewer redrafts, fewer searches');
+  assert.ok(w1.context.sent > 0);
 });

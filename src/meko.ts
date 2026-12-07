@@ -16,7 +16,26 @@ export interface Turn {
   reasoning?: string;
 }
 
+/** Meko's own estimate of the context its searches sent, and the tokens that saved against sending the whole knowledge base. */
+export interface ContextSavings {
+  searches: number;
+  sent: number;
+  saved: number;
+}
+
+type TokenSavingsReply = { tokens_saved?: number | null; knowledge_base?: { tokens_sent?: number } | null; memory?: { tokens_sent?: number } | null; conversation?: { tokens_sent?: number } | null };
+
+/** Add one search's token_savings (context_search's reply, which POST /search returns too) to a running total. */
+export function addSavings(total: ContextSavings, t: TokenSavingsReply | null | undefined): void {
+  total.searches++;
+  if (!t) return;
+  total.sent += (t.knowledge_base?.tokens_sent ?? 0) + (t.memory?.tokens_sent ?? 0) + (t.conversation?.tokens_sent ?? 0);
+  total.saved += t.tokens_saved ?? 0;
+}
+
 export interface ContextStore {
+  /** Running total of Meko's token-savings report over every search so far, when the store gives one. */
+  savings?: ContextSavings;
   /** Save one memory, attributed to the agent that learned it (and the conversation it came from). */
   add(text: string, agentId: string, conversationId?: string): Promise<string>;
   /** Memories from every agent, most relevant first. */
@@ -42,6 +61,7 @@ type Fetch = (url: string, init: { method: string; headers: Record<string, strin
  * Replies come wrapped as {data} or {error: {code, message}} (see internal/rest in the Meko repo).
  */
 export class HttpMeko implements ContextStore {
+  readonly savings: ContextSavings = { searches: 0, sent: 0, saved: 0 };
   private datapackId: string | undefined;
   private opts: { baseUrl?: string; token?: string; datapack: string; fetch?: Fetch; knowledgeDir?: string };
 
@@ -105,11 +125,12 @@ export class HttpMeko implements ContextStore {
 
   async search(query: string, agentId: string, limit = 8, conversationId?: string): Promise<MemoryHit[]> {
     const id = await this.datapack();
-    const r = await this.call<{ results?: { memory?: { id: string; memory: string; score?: number; agent_id?: string }[] | null } }>(
+    const r = await this.call<{ results?: { memory?: { id: string; memory: string; score?: number; agent_id?: string }[] | null }; token_savings?: TokenSavingsReply }>(
       'POST',
       `/datapacks/${id}/search`,
       { query, limit, agent_id: agentId, force_source: 'memory', ...(conversationId ? { conversation_id: conversationId } : {}) },
     );
+    addSavings(this.savings, r.token_savings);
     return (r.results?.memory ?? []).map((m) => ({ id: m.id, memory: m.memory, score: m.score ?? 0, agentId: m.agent_id ?? '' }));
   }
 
@@ -174,11 +195,12 @@ export class HttpMeko implements ContextStore {
 
   async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
     const id = await this.datapack();
-    const r = await this.call<{ results?: { knowledge_base?: { id: string; chunk_text: string; rerank_score?: number; distance?: number }[] | null } }>(
+    const r = await this.call<{ results?: { knowledge_base?: { id: string; chunk_text: string; rerank_score?: number; distance?: number }[] | null }; token_savings?: TokenSavingsReply }>(
       'POST',
       `/datapacks/${id}/search`,
       { query, limit, agent_id: agentId, force_source: 'knowledge_base', ...(conversationId ? { conversation_id: conversationId } : {}) },
     );
+    addSavings(this.savings, r.token_savings);
     return (r.results?.knowledge_base ?? []).slice(0, limit).map((k) => ({ id: `kb:${k.id}`, memory: k.chunk_text, score: k.rerank_score ?? 1 - (k.distance ?? 1), agentId: 'knowledge' }));
   }
 
@@ -203,6 +225,12 @@ export class HttpMeko implements ContextStore {
 
 /** In-memory stand-in: word-overlap relevance, good enough for tests and the offline demo. */
 export class MemoryMeko implements ContextStore {
+  readonly savings: ContextSavings = { searches: 0, sent: 0, saved: 0 };
+  /** Meko's estimate, as wire.Savings computes it: 200 tokens a memory, 1000 a knowledge chunk, against the whole knowledge base (or 10 chunks). */
+  private save(memories: number, chunks: number) {
+    const sent = memories * 200 + chunks * 1000;
+    addSavings(this.savings, sent ? { memory: memories ? { tokens_sent: memories * 200 } : null, knowledge_base: chunks ? { tokens_sent: chunks * 1000 } : null, tokens_saved: Math.max(0, (this.passages.length || 10) * 1000 - sent) } : {});
+  }
   readonly memories: { id: string; memory: string; agentId: string }[] = [];
   readonly log: { op: 'add' | 'search' | 'turn'; agentId: string; text: string; conversationId?: string }[] = [];
   readonly conversations: { id: string; agentId: string; title: string; turns: Turn[] }[] = [];
@@ -222,11 +250,13 @@ export class MemoryMeko implements ContextStore {
   async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
     this.log.push({ op: 'search', agentId, text: `knowledge: ${query}`, conversationId });
     const q = words(query);
-    return this.passages
+    const hits = this.passages
       .map((p) => ({ id: p.id, memory: p.text, agentId: 'knowledge', score: [...q].filter((x) => words(p.text).has(x)).length / (q.size || 1) }))
       .filter((p) => p.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
+    this.save(0, hits.length);
+    return hits;
   }
 
   async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
@@ -257,7 +287,7 @@ export class MemoryMeko implements ContextStore {
   async search(query: string, agentId: string, limit = 8, conversationId?: string): Promise<MemoryHit[]> {
     this.log.push({ op: 'search', agentId, text: query, conversationId });
     const q = words(query);
-    return this.memories
+    const hits = this.memories
       .map((m) => {
         const w = words(m.memory);
         const overlap = [...q].filter((x) => w.has(x)).length;
@@ -266,6 +296,8 @@ export class MemoryMeko implements ContextStore {
       .filter((m) => m.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
+    this.save(hits.length, 0);
+    return hits;
   }
 }
 

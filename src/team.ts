@@ -3,7 +3,7 @@
 // into Meko, and every agent searches Meko before it acts, so a lesson the
 // reviewer teaches once (for example "never promise free delivery") reaches the
 // writer next week without anyone wiring it through.
-import type { ContextStore, MemoryHit, Turn } from './meko.ts';
+import type { ContextSavings, ContextStore, MemoryHit, Turn } from './meko.ts';
 import { type LLM, type TokenCount, metered, parseJson } from './llm.ts';
 
 export interface Business {
@@ -59,6 +59,8 @@ export interface WeekReport {
   traceError?: string;
   /** Model tokens the week used (planning, every draft and every review). */
   tokens?: TokenCount;
+  /** Meko's own report on this week's searches: context tokens sent, and saved against sending everything. */
+  context?: ContextSavings;
 }
 
 type Agent = 'planner' | 'writer' | 'reviewer';
@@ -154,6 +156,7 @@ export async function review(llm: LLM, meko: ContextStore, business: Business, p
 export async function runWeek(model: LLM, meko: ContextStore, business: Business, goal: string, week: number, count = 3): Promise<WeekReport> {
   // Every model call is counted: fewer redrafts as the team learns means fewer tokens per post.
   const { llm, count: tokens } = metered(model);
+  const before = meko.savings ? { ...meko.savings } : undefined;
   // One Meko conversation per agent this week. Each decision becomes a turn, recorded after the
   // memories it saved, so Meko's decision trace shows what the agent searched before deciding.
   let traceError: string | undefined;
@@ -243,7 +246,7 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
       artifact = await meko.artifact!({ filename: `week-${week}-posts.md`, content: md, contentType: 'text/markdown' }, AGENTS.planner, conv.planner!);
     });
   }
-  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), tokens };
+  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), tokens, ...(before && meko.savings ? { context: { searches: meko.savings.searches - before.searches, sent: meko.savings.sent - before.sent, saved: meko.savings.saved - before.saved } } : {}) };
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */

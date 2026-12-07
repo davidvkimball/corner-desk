@@ -27,7 +27,8 @@
   .tile.cool { background: var(--ok); color: #000; }
   .tile .n { font-size: 48px; font-weight: 300; line-height: 1; }
   .tile .l { font-size: 13px; }
-  .tile.tok .n { font-size: 36px; }
+  .tile.tok { width: 200px; }
+  .tile.tok .n { font-size: 40px; }
   .post { border-top: 1px solid var(--line); padding: 14px 0; }
   .post .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
   .chan { font-size: 13px; padding: 2px 8px; background: #2a2a2a; }
@@ -106,7 +107,7 @@
         const t = w.tokens;
         const approved = w.posts.filter((p) => p.reviewed !== false && !p.problems.length && !p.error).length;
         const per = t && approved ? Math.round((t.input + t.output) / approved) : null;
-        return `<div class="tile tok"><span class="n">${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</span><span class="l">week ${w.week}${t ? `<br>${t.calls} model calls${t.estimated ? ', estimated' : ''}` : ''}</span></div>`;
+        return `<div class="tile tok"><span class="n">${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</span><span class="l">week ${w.week}${t ? `<br>${t.calls} model calls${t.estimated ? ' (estimated)' : ''}` : ''}${w.context ? `<br>${w.context.searches} Meko searches` : ''}</span></div>`;
       }).join('');
       const last = s.weeks[s.weeks.length - 1];
       $('posts-title').textContent = `week ${last.week}'s posts`;
