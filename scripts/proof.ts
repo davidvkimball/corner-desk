@@ -29,8 +29,11 @@ if (role === 'teach') {
     const hits = await client.search(`lesson for writers coffee counter opens proof run ${run}`, AGENTS.writer, 25);
     const hit = hits.find((h) => h.memory.includes(`proof run ${run}`));
     if (hit) {
-      console.log(`[process ${process.pid}, writer] searched Meko (attempt ${attempt}) and read: "${hit.memory}", saved by agent "${hit.agentId}"`);
-      process.exit(hit.agentId === AGENTS.reviewer ? 0 : 3);
+      console.log(`[process ${process.pid}, writer] searched Meko (attempt ${attempt}) and read: "${hit.memory}", saved by agent "${hit.agentId || '(not reported)'}"`);
+      // Meko copies agent_id onto a hit only when its memory engine returns one, so a missing id
+      // is not a failure: the lesson still crossed processes. A different agent's id is.
+      if (!hit.agentId) console.log(`[process ${process.pid}, writer] note: this Meko did not report which agent saved the memory.`);
+      process.exit(!hit.agentId || hit.agentId === AGENTS.reviewer ? 0 : 3);
     }
     await sleep(1000);
   }

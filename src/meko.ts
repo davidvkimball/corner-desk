@@ -204,7 +204,36 @@ export class HttpMeko implements ContextStore {
     // The reply is the file's status (wire.UploadedFile): state is usually "indexing", "failed" on a bad file.
     const r = await this.tool<{ state?: string; message?: string }>('knowledgebase_upload_file', { path, conversation_id: 'corner-desk-owner', agent_id: 'owner', datapack_id });
     if (r && typeof r === 'object' && r.state === 'failed') throw new Error(`Meko could not index ${file.filename}: ${r.message ?? 'failed'}`);
+    await this.dropOlderCopies(datapack_id, path.slice(dir.length + 1), file.content);
     return r && typeof r === 'object' ? { state: r.state, message: r.message } : {};
+  }
+
+  /**
+   * Meko keys knowledge files by content, not by name, so an edited menu.md is a second document
+   * and the old prices would stay searchable. After the new copy is accepted, delete every other
+   * file with the same name (GET .../knowledge-bases/documents lists them with their SHA-256 as
+   * document_checksum; knowledgebase_delete_document removes one). Best effort: a file still
+   * being indexed can't be deleted yet, and the next run tries again.
+   */
+  private async dropOlderCopies(datapackId: string, filename: string, content: string): Promise<number> {
+    const { createHash } = await import('node:crypto');
+    const hash = createHash('sha256').update(content).digest('hex');
+    let dropped = 0;
+    try {
+      const list = await this.call<{ items?: { id: string; filename?: string; document_checksum?: string }[] | null }>('GET', `/datapacks/${datapackId}/knowledge-bases/documents?page_size=200`);
+      for (const doc of list?.items ?? []) {
+        if (doc.filename !== filename || !doc.document_checksum || doc.document_checksum === hash) continue;
+        try {
+          await this.tool('knowledgebase_delete_document', { document_id: doc.id, conversation_id: 'corner-desk-owner', datapack_id: datapackId });
+          dropped++;
+        } catch (e) {
+          console.warn(`Could not remove an older ${filename} from Meko (it may still be indexing; the next run retries): ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    } catch (e) {
+      console.warn(`Could not list Meko's knowledge files to remove an older ${filename}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return dropped;
   }
 
   async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {

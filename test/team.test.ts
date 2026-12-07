@@ -273,6 +273,7 @@ test('HttpMeko uploads knowledge from a local file and searches the knowledge ba
     calls.push({ url, body });
     const rest = (data: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ data }) });
     if (url.endsWith('/api/v1/datapacks')) return rest([{ datapack_id: 'dp-1', datapack_name: 'Bakery' }]);
+    if (url.includes('/knowledge-bases/documents')) return rest({ items: [], total: 0 });
     if (url.endsWith('/search')) return rest({ results: { memory: null, conversation: null, knowledge_base: [{ id: 'chunk-1', chunk_text: 'Cardamom bun: $4.50', distance: 0.2, match_type: 'hybrid' }] } });
     return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify({ datapack_id: 'dp-1', already_uploaded: false, state: 'indexing' }) }] } }) };
   };
@@ -287,6 +288,54 @@ test('HttpMeko uploads knowledge from a local file and searches the knowledge ba
   assert.equal(hits[0].agentId, 'knowledge');
   assert.equal(hits[0].memory, 'Cardamom bun: $4.50');
   assert.ok(Math.abs(hits[0].score - 0.8) < 1e-9);
+});
+
+test('HttpMeko removes an older menu.md after the edited one is uploaded, and keeps going if a delete fails', async () => {
+  const { mkdtempSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-kb-'));
+  const content = '# Menu\n\n- Cardamom bun: $5.00\n';
+  const current = createHash('sha256').update(content).digest('hex');
+  const tools: { name: string; args: any }[] = [];
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    const rest = (data: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ data }) });
+    if (url.endsWith('/api/v1/datapacks')) return rest([{ datapack_id: 'dp-1', datapack_name: 'Bakery' }]);
+    if (url.includes('/knowledge-bases/documents')) {
+      assert.equal(init.method, 'GET');
+      return rest({
+        items: [
+          { id: 'old-1', filename: 'menu.md', document_checksum: 'aaa', status: 'completed' },
+          { id: 'old-2', filename: 'menu.md', document_checksum: 'bbb', status: 'indexing' },
+          { id: 'new', filename: 'menu.md', document_checksum: current, status: 'indexing' },
+          { id: 'other', filename: 'hours.md', document_checksum: 'ccc', status: 'completed' },
+        ],
+      });
+    }
+    tools.push({ name: body.params.name, args: body.params.arguments });
+    const reply = (o: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(o) }] } }) });
+    if (body.params.name === 'knowledgebase_delete_document' && body.params.arguments.document_id === 'old-2') return reply({ error: 'document_indexing', detail: 'still indexing' });
+    if (body.params.name === 'knowledgebase_delete_document') return reply({ document_id: body.params.arguments.document_id, chunks_deleted: 3 });
+    return reply({ datapack_id: 'dp-1', already_uploaded: false, state: 'indexing' });
+  };
+  const warn = console.warn;
+  const warnings: string[] = [];
+  console.warn = (m: string) => warnings.push(m);
+  try {
+    const meko = new HttpMeko({ datapack: 'Bakery', fetch, knowledgeDir: dir });
+    const r = await meko.addKnowledge({ filename: 'menu.md', content });
+    assert.equal(r.state, 'indexing');
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(tools[0].name, 'knowledgebase_upload_file');
+  const deletes = tools.filter((t) => t.name === 'knowledgebase_delete_document').map((t) => t.args.document_id);
+  assert.deepEqual(deletes, ['old-1', 'old-2']);
+  assert.equal(tools.find((t) => t.args.document_id === 'old-1')!.args.datapack_id, 'dp-1');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /older menu\.md/);
 });
 
 test('a draft the reviewer never checked is not shown as passed, and a failed lesson save keeps the week', async () => {
