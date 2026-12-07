@@ -55,6 +55,16 @@ export class ScriptedLLM implements LLM {
     const memory = memoryOf(req.prompt);
     if (req.system.startsWith('You plan')) {
       const flopped = /giveaway[^\n]*flopped/i.test(memory);
+      const goal = /Goal this week: (.*)/.exec(req.prompt)?.[1] ?? '';
+      if (/sourdough/i.test(goal)) {
+        return JSON.stringify({
+          posts: [
+            { channel: 'Instagram', topic: 'sourdough loaves', angle: 'the 6 AM bake, crust close up' },
+            { channel: 'Email', topic: 'sourdough preorders', angle: 'reserve tomorrow\'s loaf tonight' },
+            { channel: 'Google Business', topic: 'seeded rye', angle: 'the other loaf regulars ask for' },
+          ],
+        });
+      }
       const posts = [
         { channel: 'Instagram', topic: 'cardamom buns', angle: 'Saturday morning ritual' },
         flopped
