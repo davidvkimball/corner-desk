@@ -1,6 +1,6 @@
 # Corner Desk
 
-A marketing team of AI agents for one small business, a planner, a writer and a reviewer, that learn from each other through shared memory in [Meko](https://github.com/yugabyte/meko).
+Campaigns that know the customer: a marketing team of AI agents for one small business, a planner, a writer and a reviewer, that learn from each other, from the owner and from customers through shared memory in [Meko](https://github.com/yugabyte/meko). Each campaign cycle is planned from what the last one taught.
 
 The agents never pass what they learn to each other directly. Everything one of them learns goes into the business's Meko datapack, and every agent searches Meko before it acts:
 
@@ -10,32 +10,45 @@ The agents never pass what they learn to each other directly. Everything one of 
 - The **reviewer** checks each draft against the facts. When it catches a mistake a writer could repeat ("never offer delivery, we are pickup only"), it saves a one-line lesson to Meko.
 - The **owner** reports results ("the giveaway flopped"), which the planner reads next week.
 
-So a lesson is taught once and reaches every future draft, and the team's rejection count falls week over week. That number is the point of the demo:
+So a lesson is taught once and reaches every future draft, and the team's rejection count falls cycle over cycle. That number is the point of the demo:
 
 ```
-Week 1: Reviewer rejections: 3   (three lessons saved to Meko)
-Week 2: Reviewer rejections: 0   (the writer read them first; a clean week proves them,
-                                  so they are promoted to Meko's collective memory)
-Week 3: Reviewer rejections: 0   (the writer now reads them from collective memory)
+Cycle 1: Reviewer rejections: 3   (three lessons saved to Meko)
+Cycle 2: Reviewer rejections: 0   (the writer read them first; a clean cycle proves them,
+                                   so they are promoted to Meko's collective memory)
+Cycle 3: Reviewer rejections: 0   (the writer now reads them from collective memory)
 ```
+
+## Two campaign cycles that learn the customer
+
+In the offline demo (`pnpm demo`, a scripted model), the first campaign for "fill the Saturday rush" teaches the team three things about its customers and its owner, and the next campaign for the same goal answers each one:
+
+| Cycle 1 learned (saved to Meko) | Cycle 2 did |
+|---|---|
+| The owner: the giveaway flopped (3 comments, no new customers) | The planner dropped the giveaway for sourdough preorders |
+| A customer: "came by at 11 and the cardamom buns were sold out again" | A new post: the buns sell out by 10 AM on Saturdays, so come early |
+| The owner rewrote a sign-off before posting | Every post signs off the owner's way |
+| The reviewer caught delivery, "open every day" and a superlative | Zero rejections; the lessons were promoted to collective memory |
 
 ![Dashboard after three weeks](docs/dashboard.png)
 
-Under each post, "Writer read first" lists what the writer pulled from Meko before its first draft and which agent taught each memory: in week 2 that is the reviewer's lessons and the owner's results.
+Under each post, "Writer read first" lists what the writer pulled from Meko before its first draft and which agent taught each memory: in the screenshot (cycle 3) that is the owner's facts and sign-off, the menu, and the reviewer's lessons from collective memory.
 
 ## Try it offline (no keys, no server)
+
+Needs Node 22.18 or newer (the scripts run `.ts` files directly) and pnpm.
 
 ```sh
 pnpm install
 pnpm start:demo  # dashboard at http://127.0.0.1:4600 on an in-memory Meko with a scripted model
-pnpm demo      # the same three weeks for Alder Street Bakery, in the terminal
+pnpm demo      # the same three campaign cycles for Alder Street Bakery, in the terminal
 pnpm test
 pnpm typecheck
 ```
 
 ## Run it for real (Meko local + Claude)
 
-1. Install and start Meko local (Linux or Apple Silicon Mac): see https://docs.mekodata.ai/quick-start, then run `meko start`. If it reports a port other than 7777, `export MEKO_URL=http://127.0.0.1:<port>`.
+1. Install and start Meko local (Linux or Apple Silicon Mac): see https://docs.mekodata.ai/quick-start, then run `meko start`. If it reports a port other than 7777, `export MEKO_URL=http://127.0.0.1:<port>`. Use `127.0.0.1`, not `localhost` (Meko listens on IPv4 loopback only), and run the first test with Meko Cloud unlinked (with a Cloud link active, `/mcp` calls go to Cloud's tool set, which Corner Desk has not been checked against).
 2. `export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...`
 3. `pnpm check`: runs every Meko call Corner Desk makes once, on a scratch datapack ("Corner Desk check"), plus one Claude call, and prints ok, WARN or FAIL for each. Fix any FAIL before the real run.
 4. `node scripts/week.ts plan "fill the Saturday rush"`
@@ -62,7 +75,7 @@ A reviewer lesson starts as one agent's memory. When a week goes by with every p
 
 ## Tokens: learning costs less
 
-Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) week 1 takes 13 calls (about 1,660 tokens per approved post) and week 2 takes 7 (about 1,125), a 32% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (63 to 30 in the demo).
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) cycle 1 takes 13 calls (about 1,690 tokens per approved post), cycle 2 takes 7 (about 1,130, a 33% drop) and cycle 3 about 1,060. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (63 to 30 in the demo).
 
 ## Decision traces in Meko
 

@@ -61,22 +61,22 @@
 <main>
   <p class="app">CORNER DESK</p>
   <h1 id="biz">marketing desk</h1>
-  <p class="sub">A planner, a writer and a reviewer that share one memory in Meko. Lessons are taught once and reach every draft after.</p>
+  <p class="sub">Campaigns that know the customer: a planner, a writer and a reviewer share one memory in Meko. What customers say, what flopped and what the owner changed are learned once and shape every campaign cycle after.</p>
 
   <form id="run">
-    <input name="goal" value="fill the Saturday rush" aria-label="This week's goal" />
-    <button type="submit" id="run-btn">run the week</button>
+    <input name="goal" value="fill the Saturday rush" aria-label="This campaign's goal" />
+    <button type="submit" id="run-btn">run a campaign cycle</button>
   </form>
   <p class="status" id="status" aria-live="polite"></p>
 
-  <h2>reviewer rejections, by week</h2>
-  <div class="tiles" id="weeks"><p class="empty">No weeks yet. Run one.</p></div>
-  <h2>model tokens per approved post, by week</h2>
-  <div class="tiles" id="tokens"><p class="empty">Fewer redrafts means fewer tokens. Shows after the first week.</p></div>
+  <h2>reviewer rejections, by campaign cycle</h2>
+  <div class="tiles" id="weeks"><p class="empty">No campaign cycles yet. Run one.</p></div>
+  <h2>model tokens per approved post, by campaign cycle</h2>
+  <div class="tiles" id="tokens"><p class="empty">Fewer redrafts means fewer tokens. Shows after the first cycle.</p></div>
 
   <div class="grid">
     <section>
-      <h2 id="posts-title">this week's posts</h2>
+      <h2 id="posts-title">this cycle's posts</h2>
       <p class="meko" id="meko-week" hidden></p>
       <div id="plan-read"></div>
       <div id="posts"><p class="empty">The posts the team writes show here.</p></div>
@@ -115,7 +115,7 @@
       const k = h.collective ? 'collective' : h.agentId;
       counts[k] = (counts[k] || 0) + 1;
     }
-    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)', collective: 'from collective memory', 'past decision': 'past plans (Meko conversations)' };
+    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)', collective: 'from collective memory', customer: 'from customers', 'past decision': 'past plans (Meko conversations)' };
     const summary = Object.entries(counts).map(([a, n]) => `${n} ${label[a] || 'from ' + a}`).join(', ');
     return `<details class="read"${open ? ' open' : ''}><summary>${who} read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}${h.collective ? ', collective' : ''}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
   }
@@ -123,15 +123,15 @@
   function render(s) {
     $('biz').textContent = s.business.name.toLowerCase();
     if (s.weeks.length) {
-      $('weeks').innerHTML = s.weeks.map((w) => `<div class="tile ${w.rejections ? 'hot' : 'cool'}"><span class="n">${w.rejections}</span><span class="l">week ${w.week}<br>${esc(w.goal)}</span></div>`).join('');
+      $('weeks').innerHTML = s.weeks.map((w) => `<div class="tile ${w.rejections ? 'hot' : 'cool'}"><span class="n">${w.rejections}</span><span class="l">cycle ${w.week}<br>${esc(w.goal)}</span></div>`).join('');
       $('tokens').innerHTML = s.weeks.map((w) => {
         const t = w.tokens;
         const approved = w.posts.filter((p) => p.reviewed === true && !p.problems.length && !p.error).length;
         const per = t && approved ? Math.round((t.input + t.output) / approved) : null;
-        return `<div class="tile tok"><span class="n">${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</span><span class="l">week ${w.week}${t ? `<br>${t.calls} model calls${t.estimated ? ' (estimated)' : ''}` : ''}${w.context ? `<br>${w.context.searches} Meko searches` : ''}</span></div>`;
+        return `<div class="tile tok"><span class="n">${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</span><span class="l">cycle ${w.week}${t ? `<br>${t.calls} model calls${t.estimated ? ' (estimated)' : ''}` : ''}${w.context ? `<br>${w.context.searches} Meko searches` : ''}</span></div>`;
       }).join('');
       const last = s.weeks[s.weeks.length - 1];
-      $('posts-title').textContent = `week ${last.week}'s posts`;
+      $('posts-title').textContent = `cycle ${last.week}'s posts`;
       // Links into Meko's own web UI: each agent's decision trace for the week, the posts artifact, the menu.
       const ui = s.mekoUi && /^https?:\/\//.test(s.mekoUi) ? s.mekoUi : '';
       const conv = last.conversations || {};
@@ -190,7 +190,7 @@
     try {
       render(await call('/api/result', { topic: $('result').topic.value, outcome: $('result').outcome.value }));
       $('result').outcome.value = '';
-      $('status').textContent = 'Saved to Meko. The planner reads it next week.';
+      $('status').textContent = 'Saved to Meko. The planner reads it next cycle.';
     } catch (err) {
       $('status').textContent = err.message;
     }
@@ -216,7 +216,7 @@
     try {
       render(await call('/api/customer', { text: $('customer').text.value }));
       $('customer').text.value = '';
-      $('status').textContent = 'Saved to Meko as the customer. The planner and writer read it next week.';
+      $('status').textContent = 'Saved to Meko as the customer. The planner and writer read it next cycle.';
     } catch (err) {
       $('status').textContent = err.message;
     }

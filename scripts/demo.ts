@@ -14,7 +14,7 @@ const business = SAMPLE_BUSINESS;
 console.log(`${business.name}: teaching the team ${await teachBusiness(meko, business)} facts.\n`);
 
 const show = (r: WeekReport) => {
-  console.log(`Week ${r.week}: ${r.goal}`);
+  console.log(`Campaign cycle ${r.week}: ${r.goal}`);
   for (const p of r.posts) {
     console.log(`  ${p.plan.channel}, ${p.plan.topic}: ${p.drafts} draft${p.drafts === 1 ? '' : 's'}`);
     console.log(`    "${p.draft}"`);
@@ -49,6 +49,6 @@ show(week2);
 const week3 = await runWeek(llm, meko, business, 'sell out the sourdough', 3);
 show(week3);
 const fromCollective = week3.posts[0]?.context.filter((h) => h.collective).length ?? 0;
-console.log(`Week 3's first post: the writer read ${fromCollective} lessons from collective memory.`);
+console.log(`Cycle 3's first post: the writer read ${fromCollective} lessons from collective memory.`);
 
 console.log(`Rejections: ${week1.rejections}, ${week2.rejections}, ${week3.rejections}. ${meko.memories.length} shared memories, ${llm.calls} model calls.`);

@@ -72,7 +72,7 @@ export class ScriptedLLM implements LLM {
           : { channel: 'Facebook', topic: 'giveaway', angle: 'tag a friend to win a dozen buns' },
         // A customer who missed the buns: tell everyone when they sell out (a fact the owner taught).
         /<customer>[^\n]*sold out/i.test(req.prompt)
-          ? { channel: 'Facebook', topic: 'cardamom buns sell out early', angle: 'customers keep missing them: come before 10 on Saturday' }
+          ? { channel: 'Facebook', topic: 'cardamom buns sell out early', angle: 'a heads-up for everyone who missed them' }
           : { channel: 'Google Business', topic: 'weekday hours', angle: 'early coffee before work' },
       ];
       return JSON.stringify({ posts });
@@ -80,7 +80,10 @@ export class ScriptedLLM implements LLM {
     if (req.system.startsWith('You write')) {
       const topic = /Topic: (.*)/.exec(req.prompt)?.[1] ?? 'our bakes';
       const sent = req.prompt.split('The reviewer sent the last draft back:')[1] ?? '';
+      const angle = /Angle: (.*)/.exec(req.prompt)?.[1]?.trim();
       const lines = [`Fresh from Alder Street: ${topic}.`];
+      // The planned angle as a second sentence, so each post has a hook of its own.
+      if (angle) lines.push(`${angle[0].toUpperCase()}${angle.slice(1).replace(/[.!]$/, '')}.`);
       // A price only when the menu in Meko's knowledge base gives one: never guessed.
       const word = topic.split(' ')[0];
       const price = new RegExp(`([A-Za-z ]*\\b${word}\\b[A-Za-z ]*): (\\$\\d+\\.\\d\\d)`, 'i').exec(memory.split('\n').filter((l) => l.startsWith('- (knowledge)')).join('\n'));
