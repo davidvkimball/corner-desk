@@ -32,6 +32,8 @@ In the offline demo (`pnpm demo`, a scripted model), the first campaign for "fil
 
 ![Dashboard after three weeks](docs/dashboard.png)
 
+Offline, the dashboard also shows the week's decision trace as the in-memory Meko recorded it (one conversation per agent: what each read first, and every rejection or pass with its reason); with a real Meko it links to the same traces in Meko's web UI instead.
+
 Under each post, "Writer read first" lists what the writer pulled from Meko before its first draft and which agent taught each memory: in the screenshot (cycle 3) that is the owner's facts and sign-off, the menu, and the reviewer's lessons from collective memory.
 
 ## Try it offline (no keys, no server)

@@ -20,6 +20,10 @@ test('dashboard API: run a week, record a result, run again', async () => {
     assert.equal(s1.weeks.length, 1);
     assert.equal(s1.lessons.length, 3);
     assert.ok(meko.memories.some((m) => m.agentId === 'owner'), 'business facts taught on the first run');
+    // Offline, each agent's decision trace comes back with the week (no Meko web UI to link to).
+    const trace = s1.weeks[0].trace as { agent: string; reasoning: string[] }[];
+    assert.deepEqual(trace.map((t) => t.agent).sort(), ['planner', 'reviewer', 'writer']);
+    assert.ok(trace.find((t) => t.agent === 'reviewer')!.reasoning.some((r) => r.startsWith('Rejected:')));
 
     const bad = await post('/api/result', { topic: 'nope', outcome: 'x' });
     assert.equal(bad.status, 400);

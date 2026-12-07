@@ -5,7 +5,7 @@
 //   pnpm start:demo       # offline: in-memory Meko and the scripted model
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
-import type { ContextStore } from './meko.ts';
+import { MemoryMeko, type ContextStore } from './meko.ts';
 import type { LLM } from './llm.ts';
 import { AGENTS, learnFromEdit, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
 
@@ -57,6 +57,11 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
             if (deps.meko.uiUrl) state.mekoUi = await deps.meko.uiUrl().catch(() => undefined);
           }
           const report = await runWeek(deps.llm, deps.meko, deps.business, (goal ?? '').trim() || 'bring in new customers this week', (deps.weeksBefore ?? 0) + state.weeks.length + 1);
+          // Offline, nobody can open Meko's web UI, so the dashboard shows each agent's decision trace itself.
+          if (deps.meko instanceof MemoryMeko && report.conversations) {
+            const meko = deps.meko;
+            report.trace = Object.entries(report.conversations).map(([agent, id]) => ({ agent, reasoning: (meko.conversations.find((c) => c.id === id)?.turns ?? []).map((t) => t.reasoning ?? '').filter(Boolean) }));
+          }
           state.weeks.push(report);
           deps.onWeek?.(report);
           for (const l of report.lessonsSaved) state.lessons.push({ text: l, agent: AGENTS.reviewer });

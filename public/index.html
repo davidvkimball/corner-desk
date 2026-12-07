@@ -144,7 +144,8 @@
       $('meko-week').innerHTML = links.length ? `Open in Meko: ${links.join('')}` : '';
       $('meko-lessons').hidden = !ui;
       $('meko-lessons').innerHTML = ui ? `<a href="${esc(ui)}/memories" target="_blank">every memory, by agent, in Meko</a>` : '';
-      $('plan-read').innerHTML = last.planContext ? readFirst(last.planContext, false, 'Planner') : '';
+      const trace = !ui && last.trace && last.trace.length ? `<details class="read"><summary>Decision trace, as recorded in Meko (one conversation per agent)</summary><ul>${last.trace.map((t) => t.reasoning.map((r) => `<li><span class="who">${esc(t.agent)}</span>${esc(r)}</li>`).join('')).join('')}</ul></details>` : '';
+      $('plan-read').innerHTML = (last.planContext ? readFirst(last.planContext, false, 'Planner') : '') + trace;
       $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>

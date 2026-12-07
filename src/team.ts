@@ -57,6 +57,8 @@ export interface WeekReport {
   lessonsSaved: string[];
   /** Meko conversation ids, one per agent this week, when the store keeps conversations. */
   conversations?: Partial<Record<Agent, string>>;
+  /** Each agent's reasoning lines for the week, read back from the in-memory Meko (offline demo only; a real Meko shows them in its web UI). */
+  trace?: { agent: string; reasoning: string[] }[];
   /** The week's posts, kept in Meko as a Markdown artifact (its SHA-256). */
   artifact?: string;
   /** Set when recording the decision trace failed; the week itself still ran. */
