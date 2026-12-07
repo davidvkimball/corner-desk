@@ -19,7 +19,7 @@ Week 2: Reviewer rejections: 0   (the writer read them first; a clean week prove
 Week 3: Reviewer rejections: 0   (the writer now reads them from collective memory)
 ```
 
-![Dashboard after two weeks](docs/dashboard.png)
+![Dashboard after three weeks](docs/dashboard.png)
 
 Under each post, "Writer read first" lists what the writer pulled from Meko before its first draft and which agent taught each memory: in week 2 that is the reviewer's lessons and the owner's results.
 
@@ -61,6 +61,9 @@ Every model call in a week is counted (`metered` in `src/llm.ts`): real input an
 Each week every agent gets its own Meko conversation ("Alder Street Bakery, week 2: fill the Saturday rush (writer)"), and each decision is a turn in it: the prompt, the reply, and a line of reasoning such as "Read 7 memories from Meko first: 4 from the owner, 3 from the reviewer" or "Rejected: ... Saved a lesson for every writer: ...". The agent's searches and saved lessons carry the same conversation id, so in `meko ui` each turn shows the searches behind it (Meko's decision trace) and the lessons it produced. Conversations are created through Meko's MCP endpoint (`/mcp`, `conversation_create` and `conversation_add_message`), since REST has no route for them. At the end of each week the approved posts and new lessons are kept as a Markdown artifact (`week-N-posts.md`, `artifact_put`) on the planner's conversation. If recording a trace fails, the week still runs and the failure is reported.
 
 ## How it is built
+
+![Architecture: the owner and three agents share one Meko datapack: memories, knowledge base with collective memory, conversations and artifacts](docs/architecture.svg)
+
 
 - `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus two MCP tool calls for conversations, and `MemoryMeko`, an in-memory stand-in with the same interface.
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" font-family="Segoe UI, Noto Sans, Helvetica, Arial, sans-serif">
+  <title>Corner Desk architecture: three agents and the owner share one Meko datapack</title>
+  <rect width="960" height="520" fill="#111"/>
+  <text x="40" y="52" fill="#fff" font-size="30" font-weight="300">corner desk: one memory, three agents</text>
+  <text x="40" y="80" fill="#a0a0a0" font-size="15">No agent passes notes to another. Everything goes into the business's Meko datapack, and every agent searches it before it acts.</text>
+
+  <!-- agents column -->
+  <g font-size="16">
+    <rect x="40" y="120" width="220" height="80" fill="#f09609"/>
+    <text x="56" y="150" fill="#000" font-size="22" font-weight="300">owner</text>
+    <text x="56" y="178" fill="#000">facts, menu, results</text>
+
+    <rect x="40" y="215" width="220" height="80" fill="#1ba1e2"/>
+    <text x="56" y="245" fill="#fff" font-size="22" font-weight="300">planner</text>
+    <text x="56" y="273" fill="#fff">reads results, plans posts</text>
+
+    <rect x="40" y="310" width="220" height="80" fill="#8cbf26"/>
+    <text x="56" y="340" fill="#000" font-size="22" font-weight="300">writer</text>
+    <text x="56" y="368" fill="#000">reads lessons and prices</text>
+
+    <rect x="40" y="405" width="220" height="80" fill="#e51400"/>
+    <text x="56" y="435" fill="#fff" font-size="22" font-weight="300">reviewer</text>
+    <text x="56" y="463" fill="#fff">rejects, teaches, promotes</text>
+  </g>
+
+  <!-- arrows -->
+  <g stroke="#666" stroke-width="2" fill="none">
+    <path d="M260 160 H330"/><path d="M260 255 H330"/><path d="M260 350 H330"/><path d="M260 445 H330"/>
+  </g>
+  <g fill="#a0a0a0" font-size="13">
+    <text x="268" y="152">add</text>
+    <text x="268" y="247">search</text>
+    <text x="268" y="342">search</text>
+    <text x="268" y="437">add</text>
+  </g>
+
+  <!-- meko datapack -->
+  <rect x="340" y="120" width="580" height="365" fill="none" stroke="#fff" stroke-width="2"/>
+  <text x="360" y="152" fill="#fff" font-size="22" font-weight="300">Meko datapack: Alder Street Bakery</text>
+  <g font-size="15">
+    <rect x="360" y="170" width="265" height="140" fill="#1f1f1f"/>
+    <text x="376" y="198" fill="#f09609" font-size="13" letter-spacing="1">MEMORIES</text>
+    <text x="376" y="222" fill="#fff">owner facts and results</text>
+    <text x="376" y="244" fill="#fff">reviewer lessons, by agent_id</text>
+    <text x="376" y="266" fill="#a0a0a0">REST /memories, /search</text>
+    <text x="376" y="288" fill="#a0a0a0">force_source memory</text>
+
+    <rect x="640" y="170" width="265" height="140" fill="#1f1f1f"/>
+    <text x="656" y="198" fill="#f09609" font-size="13" letter-spacing="1">KNOWLEDGE BASE</text>
+    <text x="656" y="222" fill="#fff">menu.md with prices</text>
+    <text x="656" y="244" fill="#fff">proven lessons (collective)</text>
+    <text x="656" y="266" fill="#a0a0a0">knowledgebase_upload_file</text>
+    <text x="656" y="288" fill="#a0a0a0">memory_promote, clean weeks</text>
+
+    <rect x="360" y="325" width="265" height="140" fill="#1f1f1f"/>
+    <text x="376" y="353" fill="#f09609" font-size="13" letter-spacing="1">CONVERSATIONS</text>
+    <text x="376" y="377" fill="#fff">one per agent per week</text>
+    <text x="376" y="399" fill="#fff">each decision is a turn,</text>
+    <text x="376" y="421" fill="#fff">linked to the searches behind it</text>
+    <text x="376" y="443" fill="#a0a0a0">MCP conversation_add_message</text>
+
+    <rect x="640" y="325" width="265" height="140" fill="#1f1f1f"/>
+    <text x="656" y="353" fill="#f09609" font-size="13" letter-spacing="1">ARTIFACTS</text>
+    <text x="656" y="377" fill="#fff">week-N-posts.md:</text>
+    <text x="656" y="399" fill="#fff">approved posts, new lessons,</text>
+    <text x="656" y="421" fill="#fff">what was promoted</text>
+    <text x="656" y="443" fill="#a0a0a0">MCP artifact_put</text>
+  </g>
+  <path d="M625 240 H640" stroke="#f09609" stroke-width="3"/>
+  <text x="40" y="508" fill="#a0a0a0" font-size="13">Measured each week: reviewer rejections, model tokens per approved post, Meko searches.</text>
+</svg>
