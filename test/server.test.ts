@@ -27,6 +27,8 @@ test('dashboard API: run a week, record a result, run again', async () => {
     assert.deepEqual(r.results, [{ topic: 'giveaway', outcome: 'flopped: 3 comments' }]);
 
     assert.equal((await post('/api/customer', { text: '  ' })).status, 400);
+    assert.equal((await post('/api/customer', { text: 5 })).status, 400);
+    assert.equal((await post('/api/customer', null)).status, 400);
     const c = await (await post('/api/customer', { text: 'The cardamom buns were sold out at 11.' })).json();
     assert.deepEqual(c.customers, ['The cardamom buns were sold out at 11.']);
     assert.ok(meko.memories.some((m) => m.agentId === 'customer'));

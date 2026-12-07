@@ -75,8 +75,8 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         state.results.push({ topic: post.topic, outcome: outcome.trim() });
         json(res, 200, state);
       } else if (req.method === 'POST' && url.pathname === '/api/customer') {
-        const { text } = (await body(req)) as { text?: string };
-        if (!text?.trim()) return json(res, 400, { error: 'Paste what the customer said.' });
+        const { text } = ((await body(req)) ?? {}) as { text?: unknown };
+        if (typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Paste what the customer said.' });
         await recordCustomer(deps.meko, text);
         state.customers.push(text.trim().replace(/\s+/g, ' ').slice(0, 500));
         json(res, 200, state);

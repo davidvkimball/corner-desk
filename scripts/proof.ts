@@ -25,7 +25,8 @@ if (role === 'teach') {
   const client = meko();
   // Meko may take a moment to index a new memory.
   for (let attempt = 1; attempt <= 10; attempt++) {
-    const hits = await client.search('lesson for writers coffee counter opens', AGENTS.writer, 8);
+    // The run id in the query, and room for older proof lessons, so this run's lesson is not crowded out.
+    const hits = await client.search(`lesson for writers coffee counter opens proof run ${run}`, AGENTS.writer, 25);
     const hit = hits.find((h) => h.memory.includes(`proof run ${run}`));
     if (hit) {
       console.log(`[process ${process.pid}, writer] searched Meko (attempt ${attempt}) and read: "${hit.memory}", saved by agent "${hit.agentId}"`);
@@ -39,12 +40,16 @@ if (role === 'teach') {
   const id = randomUUID().slice(0, 8);
   const self = fileURLToPath(import.meta.url);
   console.log(`Shared memory proof, run ${id}: two processes that share nothing but Meko.\n`);
-  const a = spawnSync(process.execPath, [self, 'teach', id], { stdio: 'inherit', env: process.env });
+  // Same Node flags as this process (older Node needs one to run .ts), and a time limit so a stuck Meko cannot hang the run.
+  const child = (args: string[], timeout: number) => spawnSync(process.execPath, [...process.execArgv, self, ...args], { stdio: 'inherit', env: process.env, timeout });
+  const a = child(['teach', id], 30_000);
   if (a.status !== 0) {
-    console.log('\nFAIL: the reviewer process could not save to Meko (is `meko start` running and MEKO_TOKEN set?).');
+    const why = a.error ? a.error.message : a.signal ? `stopped by ${a.signal} (timed out?)` : `exit code ${a.status}`;
+    console.log(`\nFAIL: the reviewer process could not save to Meko (${why}). Is \`meko start\` running and MEKO_TOKEN set?`);
     process.exit(1);
   }
-  const b = spawnSync(process.execPath, [self, 'read', id], { stdio: 'inherit', env: process.env });
+  const b = child(['read', id], 60_000);
+  if (b.error || b.signal) console.log(`\nThe writer process did not finish: ${b.error ? b.error.message : `stopped by ${b.signal}`}.`);
   console.log(b.status === 0 ? '\nPASS: a lesson one agent saved in one process reached another agent in a new process, through Meko alone.' : '\nFAIL: the writer process did not read the reviewer\'s lesson from Meko.');
   process.exit(b.status === 0 ? 0 : 1);
 }
