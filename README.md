@@ -50,7 +50,7 @@ Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default
 
 ## The menu, in Meko's knowledge base
 
-The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/<datapack>/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. If the upload fails, the team carries on with the facts alone.
+The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/<datapack>/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. Meko keys knowledge files by their content, so when the menu changes Corner Desk deletes the older `menu.md` after the new one is in (the old prices would otherwise stay searchable). If the upload fails, the team carries on with the facts alone.
 
 ## Proven lessons become collective memory
 
@@ -69,7 +69,7 @@ Each week every agent gets its own Meko conversation ("Alder Street Bakery, week
 ![Architecture: the owner and three agents share one Meko datapack: memories, knowledge base with collective memory, conversations and artifacts](docs/architecture.svg)
 
 
-- `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus five MCP tool calls (`conversation_create`, `conversation_add_message`, `knowledgebase_upload_file`, `artifact_put`, `memory_promote`); search uses `force_source` `memory`, `knowledge_base` or `conversation`. `MemoryMeko` is an in-memory stand-in with the same interface.
+- `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus six MCP tool calls (`conversation_create`, `conversation_add_message`, `knowledgebase_upload_file`, `knowledgebase_delete_document`, `artifact_put`, `memory_promote`) and `GET .../knowledge-bases/documents` to find an older menu; search uses `force_source` `memory`, `knowledge_base` or `conversation`. `MemoryMeko` is an in-memory stand-in with the same interface.
 - `src/check.ts` and `scripts/check.ts`: `pnpm check`, the setup smoke test (every Meko call once on a scratch datapack, plus one Claude call).
 - `scripts/proof.ts`: `pnpm proof`, the shared memory proof: one process (the reviewer) saves a lesson to Meko, then a brand new process (a writer) finds it by searching Meko, attributed to the reviewer. Nothing else connects the two. Uses its own datapack.
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
