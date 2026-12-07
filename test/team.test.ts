@@ -400,7 +400,7 @@ test('the setup check runs every Meko call once and reports each step', async ()
   const { runCheck } = await import('../src/check.ts');
   const steps = await runCheck(new MemoryMeko(), { complete: async () => 'ok' }, { tries: 1, waitMs: 0 });
   assert.deepEqual(steps.map((s) => s.status), Array(steps.length).fill('ok'), JSON.stringify(steps, null, 1));
-  assert.equal(steps.length, 10);
+  assert.equal(steps.length, 11);
   const down = await runCheck(new HttpMeko({ datapack: 'x', fetch: async () => { throw new Error('ECONNREFUSED'); } }), undefined, { tries: 1, waitMs: 0 });
   assert.equal(down[0].status, 'fail');
   assert.match(down[0].detail, /meko start/);
@@ -414,4 +414,37 @@ test('the example bike shop loads and runs a week', async () => {
   assert.ok(meko.passages.some((p) => p.text.includes('Basic tune-up: $85.00')));
   const w = await runWeek(new ScriptedLLM(), meko, shop, 'book more tune-ups', 1);
   assert.equal(w.posts.length, 3);
+});
+
+test('the planner reads its past plans through Meko conversation search, and says so in its trace', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  const planner = meko.conversations.filter((c) => c.agentId === AGENTS.planner).at(-1)!;
+  assert.match(planner.turns[0].input, /Your past plans \(from Meko conversations/);
+  assert.match(planner.turns[0].reasoning ?? '', /past decisions? from earlier conversations/);
+  assert.ok(meko.log.some((l) => l.text.startsWith('conversations:') && l.conversationId === planner.id));
+
+  // A failing conversation search never stops the week.
+  const broken = Object.assign(new MemoryMeko(), { pastTurns: async () => { throw new Error('indexing'); } });
+  await teachBusiness(broken, SAMPLE_BUSINESS);
+  assert.equal((await runWeek(llm, broken, SAMPLE_BUSINESS, 'fill the Saturday rush', 1)).posts.length, 3);
+});
+
+test('HttpMeko searches past conversations and keeps one hit per turn', async () => {
+  let sentBody: any;
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    if (url.endsWith('/api/v1/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ datapack_id: 'dp-1', datapack_name: 'Bakery' }] }) };
+    sentBody = JSON.parse(init.body!);
+    const hit = (m: string, d: number) => ({ content: `Plan posts.   ${m}`, distance: d, rerank_score: null, conversation_id: 'c1', message_id: m, user_id: 'u' });
+    return { ok: true, status: 200, text: async () => JSON.stringify({ data: { results: { knowledge_base: null, memory: null, conversation: { hits: [hit('m1', 0.2), hit('m1', 0.3), hit('m2', 0.4)], thread: [] } } } }) };
+  };
+  const meko = new HttpMeko({ datapack: 'Bakery', fetch });
+  const hits = await meko.pastTurns('plans', 'planner', 3, 'c9');
+  assert.deepEqual(sentBody, { query: 'plans', limit: 3, agent_id: 'planner', force_source: 'conversation', conversation_id: 'c9' });
+  assert.deepEqual(hits.map((h) => h.id), ['conv:c1:m1', 'conv:c1:m2']);
+  assert.equal(hits[0].memory, 'Plan posts. m1');
+  assert.equal(hits[0].agentId, 'past decision');
 });

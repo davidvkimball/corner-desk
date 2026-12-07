@@ -56,6 +56,8 @@ export interface ContextStore {
    * promoted, and an error when Meko stopped partway (the ids it promoted before that still count).
    */
   promote?(ids: string[], agentId: string, conversationId: string): Promise<{ promoted: string[]; error?: string }>;
+  /** Past decisions: turns from earlier conversations near the query (Meko's conversation search; the caller's own conversation is left out). */
+  pastTurns?(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
   /** Keep a file in the datapack (each week's posts); returns its SHA-256. */
   artifact?(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string>;
 }
@@ -234,6 +236,27 @@ export class HttpMeko implements ContextStore {
     return r.content_hash ?? '';
   }
 
+  async pastTurns(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
+    const id = await this.datapack();
+    const r = await this.call<{ results?: { conversation?: { hits?: { content: string; distance?: number; conversation_id: string; message_id: string }[] | null } | null }; token_savings?: TokenSavingsReply }>(
+      'POST',
+      `/datapacks/${id}/search`,
+      { query, limit, agent_id: agentId, force_source: 'conversation', ...(conversationId ? { conversation_id: conversationId } : {}) },
+    );
+    addSavings(this.savings, r.token_savings);
+    // Hits are chunks of past turns; keep the nearest chunk of each turn.
+    const seen = new Set<string>();
+    const out: MemoryHit[] = [];
+    for (const h of r.results?.conversation?.hits ?? []) {
+      const key = `conv:${h.conversation_id}:${h.message_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ id: key, memory: h.content.replace(/\s+/g, ' ').trim().slice(0, 400), score: 1 - (h.distance ?? 1), agentId: 'past decision' });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   async promote(ids: string[], agentId: string, conversationId: string): Promise<{ promoted: string[]; error?: string }> {
     if (!ids.length) return { promoted: [] };
     const datapack_id = await this.datapack();
@@ -306,6 +329,17 @@ export class MemoryMeko implements ContextStore {
   async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
     this.artifacts.push({ filename: file.filename, content: file.content, agentId, conversationId });
     return `a${this.artifacts.length}`;
+  }
+
+  async pastTurns(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
+    this.log.push({ op: 'search', agentId, text: `conversations: ${query}`, conversationId });
+    const q = words(query);
+    return this.conversations
+      .filter((c) => c.id !== conversationId)
+      .flatMap((c) => c.turns.map((t, i) => ({ id: `conv:${c.id}:${i}`, memory: `${t.input}\n\n${t.output}`.replace(/\s+/g, ' ').trim().slice(0, 400), agentId: 'past decision', score: [...q].filter((x) => words(`${t.input} ${t.output}`).has(x)).length / (q.size || 1) })))
+      .filter((h) => h.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
   }
 
   async conversation(agentId: string, title: string): Promise<string> {

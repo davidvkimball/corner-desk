@@ -57,7 +57,12 @@ export async function runCheck(meko: ContextStore, llm?: LLM, opts: { tries?: nu
     });
   }
 
-  if (meko.addKnowledge && meko.knowledge) {
+  if (meko.pastTurns) {
+    // Meko leaves the caller's own conversation out and indexes turns in the background, so an
+    // empty result is fine here: this only checks that the call itself works.
+    await step('search past conversations (REST search, force_source conversation)', async () => `ok, ${(await meko.pastTurns!('Corner Desk setup check', 'planner', 3, conv || undefined)).length} past turns found`);
+  }
+    if (meko.addKnowledge && meko.knowledge) {
     const ok = await step('upload the menu (MCP knowledgebase_upload_file)', async () => {
       const r = await meko.addKnowledge!({ filename: 'check-menu.md', content: '# Check menu\n\n## Pastries\n\n- Cardamom bun: $4.50\n' });
       return r && r.state ? `uploaded (state: ${r.state})` : 'uploaded';

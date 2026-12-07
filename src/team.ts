@@ -106,9 +106,18 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
     ...(await meko.search(`Result: what worked and what flopped, ${goal}`, AGENTS.planner, 6, conv)),
     ...(await meko.search(`${business.name} customers audience ${goal}`, AGENTS.planner, 6, conv)),
   ]);
+  // The planner's own past plans, from Meko's conversation search (best effort: Meko may still be indexing them).
+  let past: MemoryHit[] = [];
+  if (meko.pastTurns) {
+    try {
+      past = await meko.pastTurns(`Plan posts. Goal this week: ${goal}`, AGENTS.planner, 2, conv);
+    } catch {
+      past = [];
+    }
+  }
   const ask = {
     system: `You plan social posts for ${business.name}, ${business.what}. Use the team's shared memory: repeat what worked, drop what flopped. Reply with JSON only.`,
-    prompt: `Goal this week: ${goal}\n\nShared memory:\n${bullets(context)}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
+    prompt: `Goal this week: ${goal}\n\nShared memory:\n${bullets(context)}${past.length ? `\n\nYour past plans (from Meko conversations; vary topics unless one worked):\n${past.map((p) => `- ${p.memory.slice(-300)}`).join('\n')}` : ''}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
   };
   let posts: PlannedPost[] = [];
   let reply = '';
@@ -121,7 +130,7 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
     }
   }
   if (!posts.length) throw new Error('The planner did not return any posts.');
-  return { posts, context, turn: { input: ask.prompt, output: reply, reasoning: readFrom(context) } };
+  return { posts, context, turn: { input: ask.prompt, output: reply, reasoning: readFrom([...context, ...past]) } };
 }
 
 export async function write(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, problems: string[] = [], conv?: string): Promise<{ draft: string; context: MemoryHit[]; turn: Turn }> {
@@ -297,7 +306,7 @@ function readFrom(context: MemoryHit[]): string {
     const key = h.collective ? 'collective' : h.agentId || 'unknown';
     n[key] = (n[key] ?? 0) + 1;
   }
-  return `Read ${context.length} items from Meko first: ${Object.entries(n).map(([a, k]) => (a === 'knowledge' ? `${k} from the knowledge base` : a === 'collective' ? `${k} from collective memory` : `${k} from the ${a}`)).join(', ')}.`;
+  return `Read ${context.length} items from Meko first: ${Object.entries(n).map(([a, k]) => (a === 'knowledge' ? `${k} from the knowledge base` : a === 'collective' ? `${k} from collective memory` : a === 'past decision' ? `${k} past decision${k === 1 ? '' : 's'} from earlier conversations` : `${k} from the ${a}`)).join(', ')}.`;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
