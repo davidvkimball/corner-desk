@@ -42,6 +42,8 @@ export interface PostResult {
   error?: string;
   /** False when the last draft never got a review (the reviewer call failed). */
   reviewed: boolean;
+  /** Set when the owner replaced the draft with their own version (the dashboard's edit). */
+  editedByOwner?: boolean;
 }
 
 export interface WeekReport {
@@ -126,6 +128,27 @@ export async function recordCustomer(meko: ContextStore, text: string): Promise<
   const t = text.trim().replace(/\s+/g, ' ').slice(0, 500);
   if (!t) throw new Error('Paste what the customer said.');
   await meko.add(`Customer said: ${t}`, AGENTS.customer);
+}
+
+/**
+ * The owner rewrites a draft before posting it. The model states what the owner changed as one
+ * general lesson for writers, saved to Meko as the owner's own memory, so every later draft (and
+ * the reviewer) follows the owner's way of saying it. Returns the lesson, or undefined when the
+ * edit teaches nothing general (or the team already knows it).
+ */
+export async function learnFromEdit(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, before: string, after: string): Promise<string | undefined> {
+  const a = after.trim().slice(0, 3000);
+  if (!a) throw new Error('Paste your version of the post.');
+  if (a === before.trim()) return undefined;
+  const reply = await llm.complete({
+    system: `You learn from the owner of ${business.name}. The owner rewrote a ${post.channel} draft before posting it. If the change shows a preference a writer should follow every time (wording, sign-off, tone, a fact), state it as one short general lesson for writers that names the exact words cut or added. If it is a one-off change, reply with null. Reply with JSON only.`,
+    prompt: `Draft:\n<draft>\n${before.trim()}\n</draft>\n\nOwner's version:\n<owner>\n${a}\n</owner>\n\nJSON: {"lesson":"Lesson for writers: ..." or null}`,
+    maxTokens: 300,
+  });
+  const lesson = toReview({ lesson: parseJson<Record<string, unknown>>(reply).lesson }).lesson;
+  if (!lesson || (await known(meko, lesson))) return undefined;
+  await meko.add(lesson, AGENTS.owner);
+  return lesson;
 }
 
 /** The owner reports how a post did; the planner reads these next week. */

@@ -5,7 +5,7 @@
 //   pnpm demo
 import { MemoryMeko } from '../src/meko.ts';
 import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
-import { recordCustomer, recordResult, runWeek, teachBusiness, type WeekReport } from '../src/team.ts';
+import { learnFromEdit, recordCustomer, recordResult, runWeek, teachBusiness, type WeekReport } from '../src/team.ts';
 
 const meko = new MemoryMeko();
 const llm = new ScriptedLLM();
@@ -37,6 +37,11 @@ if (giveaway) {
 }
 await recordCustomer(meko, 'Came by at 11 on Saturday and the cardamom buns were sold out again. So sad!');
 console.log('Owner pastes a customer comment: the buns were sold out at 11 (saved to Meko as the customer).\n');
+const buns = week1.posts[0];
+const mine = buns.draft.replace('Come say hi at the counter.', 'See you at the counter, 6 AM to 2 PM.');
+const ownerLesson = await learnFromEdit(llm, meko, business, buns.plan, buns.draft, mine);
+console.log(`Owner edits the ${buns.plan.channel} post before posting it: "${mine}"`);
+console.log(ownerLesson ? `  Saved to Meko as the owner's lesson: ${ownerLesson}\n` : '  Nothing general to learn.\n');
 
 const week2 = await runWeek(llm, meko, business, 'fill the Saturday rush', 2);
 show(week2);

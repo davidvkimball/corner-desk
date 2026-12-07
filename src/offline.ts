@@ -93,7 +93,13 @@ export class ScriptedLLM implements LLM {
       // A customer's words that match this post get a direct answer.
       if (/<customer>[^\n]*sold out/i.test(req.prompt) && /sell out/i.test(topic)) lines.push('You told us the buns were gone when you came by. They sell out by 10 AM on Saturdays, so come early.');
       lines.push('Come say hi at the counter.');
-      return lines.join(' ');
+      // The owner's own rewrites, learned from their edits: cut a line, or say it their way.
+      let out = lines.join(' ');
+      for (const l of memory.split('\n')) {
+        const m = /Lesson for writers: the owner cut "([^"]+)"(?: and wrote "([^"]+)" instead)?/.exec(l);
+        if (m) out = out.replace(m[1], m[2] ?? '').replace(/\s+/g, ' ').trim();
+      }
+      return out;
     }
     if (req.system.startsWith('You review')) {
       const draft = /<draft>\n([\s\S]*)\n<\/draft>/.exec(req.prompt)?.[1] ?? '';
@@ -106,6 +112,19 @@ export class ScriptedLLM implements LLM {
         }
       }
       return JSON.stringify({ ok: problems.length === 0, problems, lesson });
+    }
+    if (req.system.startsWith('You learn')) {
+      // A sentence of the draft the owner removed, and the new sentence that took its place.
+      const draft = /<draft>\n([\s\S]*)\n<\/draft>/.exec(req.prompt)?.[1] ?? '';
+      const owner = /<owner>\n([\s\S]*)\n<\/owner>/.exec(req.prompt)?.[1] ?? '';
+      const sentences = (t: string) => t.match(/[^.!?]+[.!?]/g)?.map((s) => s.trim()) ?? [];
+      const cut = sentences(draft).filter((s) => !owner.includes(s));
+      const added = sentences(owner).filter((s) => !draft.includes(s));
+      // Only a sign-off is a habit worth a lesson; anything else is a one-off edit.
+      const last = sentences(draft).at(-1);
+      if (!last || !cut.includes(last)) return JSON.stringify({ lesson: null });
+      const instead = added.at(-1);
+      return JSON.stringify({ lesson: `Lesson for writers: the owner cut "${last}"${instead ? ` and wrote "${instead}" instead` : ''}; sign off the owner's way.` });
     }
     throw new Error(`ScriptedLLM: unknown role in system prompt: ${req.system.slice(0, 40)}`);
   }

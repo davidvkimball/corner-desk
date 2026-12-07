@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { HttpMeko, MemoryMeko } from '../src/meko.ts';
 import { metered, parseJson, type LLM } from '../src/llm.ts';
 import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
-import { AGENTS, recordCustomer, recordResult, runWeek, teachBusiness } from '../src/team.ts';
+import { AGENTS, learnFromEdit, recordCustomer, recordResult, runWeek, teachBusiness } from '../src/team.ts';
 
 test('lessons the reviewer saves reach the writer the next week, through Meko only', async () => {
   const meko = new MemoryMeko();
@@ -549,4 +549,31 @@ test('pastPlan keeps planner turns only and reads the reply, not the prompt temp
   assert.equal(pastPlan(hit)?.memory, 'Plan for "sell bread": Email: rye (new loaf)');
   assert.equal(pastPlan({ ...hit, memory: 'Topic: rye\n\nFresh bread' }), undefined);
   assert.equal(pastPlan({ ...hit, memory: prompt }), undefined, 'a prompt with no reply is no plan');
+});
+
+test('the owner\'s edit becomes a lesson in Meko, and next week\'s drafts are written the owner\'s way', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w1 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  const post = w1.posts[0];
+  assert.match(post.draft, /Come say hi at the counter\.$/);
+  // Unchanged, or a one-off change in the middle: nothing to learn.
+  assert.equal(await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, `  ${post.draft} `), undefined);
+  assert.equal(await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, post.draft.replace('Fresh from Alder Street', 'Warm from Alder Street')), undefined);
+  await assert.rejects(learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, '   '), /your version/);
+  // A new sign-off is a habit: saved as the owner's lesson.
+  const mine = post.draft.replace('Come say hi at the counter.', 'See you at the counter, 6 AM to 2 PM.');
+  const lesson = await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, mine);
+  assert.equal(lesson, 'Lesson for writers: the owner cut "Come say hi at the counter." and wrote "See you at the counter, 6 AM to 2 PM." instead; sign off the owner\'s way.');
+  assert.ok(meko.memories.some((m) => m.memory === lesson && m.agentId === AGENTS.owner));
+  // The same edit again teaches nothing new.
+  assert.equal(await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, mine), undefined);
+  assert.equal(meko.memories.filter((m) => m.memory === lesson).length, 1);
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  for (const p of w2.posts) {
+    assert.doesNotMatch(p.draft, /Come say hi/);
+    assert.match(p.draft, /See you at the counter, 6 AM to 2 PM\.$/);
+  }
+  assert.ok(w2.posts.some((p) => p.context.some((h) => h.agentId === AGENTS.owner && h.memory === lesson)), 'the writer read the owner lesson from Meko');
 });

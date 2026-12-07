@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import type { ContextStore } from './meko.ts';
 import type { LLM } from './llm.ts';
-import { AGENTS, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
+import { AGENTS, learnFromEdit, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
 
 export interface TeamState {
   business: Business;
@@ -77,6 +77,23 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         await recordResult(deps.meko, post, outcome.trim());
         state.results.push({ topic: post.topic, outcome: outcome.trim() });
         json(res, 200, state);
+      } else if (req.method === 'POST' && url.pathname === '/api/edit') {
+        // The owner's own version of a post from the latest week; what they changed becomes a lesson in Meko.
+        const { topic, text } = ((await body(req)) ?? {}) as { topic?: unknown; text?: unknown };
+        const last = state.weeks.at(-1);
+        const post = typeof topic === 'string' ? last?.posts.find((p) => p.plan.topic === topic) : undefined;
+        if (!post || typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Pick a post from the latest week and paste your version.' });
+        if (busy) return json(res, 409, { error: 'A week is running. Try again when it is done.' });
+        busy = true;
+        try {
+          const lesson = await learnFromEdit(deps.llm, deps.meko, deps.business, post.plan, post.draft, text);
+          post.draft = text.trim().slice(0, 3000);
+          post.editedByOwner = true;
+          if (lesson) state.lessons.push({ text: lesson, agent: AGENTS.owner });
+          json(res, 200, { ...state, learned: lesson ?? null });
+        } finally {
+          busy = false;
+        }
       } else if (req.method === 'POST' && url.pathname === '/api/customer') {
         const { text } = ((await body(req)) ?? {}) as { text?: unknown };
         if (typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Paste what the customer said.' });

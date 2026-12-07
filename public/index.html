@@ -42,6 +42,11 @@
   .who { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); display: block; }
   .empty { color: var(--dim); }
   .status { color: var(--dim); min-height: 1.4em; margin: 8px 0 0; }
+  details.edit { margin: 10px 0 0; font-size: 14px; color: var(--dim); }
+  details.edit summary { cursor: pointer; }
+  details.edit summary:focus-visible, details.edit textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  details.edit textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; margin: 8px 0; font: inherit; font-size: 15px; padding: 10px 12px; background: #000; color: var(--fg); border: 2px solid #555; resize: vertical; }
+  .drafts.owner { color: var(--accent); }
   .meko { font-size: 14px; color: var(--dim); margin: 0 0 10px; }
   .meko a { color: var(--accent); margin-right: 14px; }
   .meko a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -143,8 +148,9 @@
       $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
-          <span class="drafts ${p.drafts === 1 && !p.problems.length ? 'first' : ''}">${p.reviewed === false ? 'not reviewed' : p.drafts === 1 && !p.problems.length ? 'right first time' : `${p.drafts} drafts`}</span></div>
+          <span class="drafts ${p.editedByOwner ? 'owner' : p.drafts === 1 && !p.problems.length ? 'first' : ''}">${p.editedByOwner ? 'your version' : p.reviewed === false ? 'not reviewed' : p.drafts === 1 && !p.problems.length ? 'right first time' : `${p.drafts} drafts`}</span></div>
           <p class="text">${esc(p.draft)}</p>
+          <details class="edit"><summary>edit before you post it</summary><textarea aria-label="Your version of the ${esc(p.plan.channel)} post">${esc(p.draft)}</textarea><button type="button" class="save-edit" data-topic="${esc(p.plan.topic)}">save my version</button></details>
           ${readFirst(p.context, i === 0)}
           ${p.error ? `<p class="warn">Stopped early: ${esc(p.error)}</p>` : ''}
           ${p.problems.length ? `<p class="warn">Reviewer still objects: ${esc(p.problems.join(' '))}</p>` : ''}
@@ -187,6 +193,21 @@
       $('status').textContent = 'Saved to Meko. The planner reads it next week.';
     } catch (err) {
       $('status').textContent = err.message;
+    }
+  });
+
+  // The owner's rewrite of a post: Meko keeps what they changed as a lesson every writer follows.
+  $('posts').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.save-edit');
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      const s = await call('/api/edit', { topic: btn.dataset.topic, text: btn.parentElement.querySelector('textarea').value });
+      render(s);
+      $('status').textContent = s.learned ? `Saved to Meko as your lesson: ${s.learned}` : 'Saved your version. Nothing in it the writers need to learn for next time.';
+    } catch (err) {
+      $('status').textContent = err.message;
+      btn.disabled = false;
     }
   });
 
