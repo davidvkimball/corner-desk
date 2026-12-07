@@ -10,7 +10,10 @@ export async function seedStory(base: string): Promise<void> {
   // The owner rewrites the first post's sign-off, so later cycles show the owner's lesson at work.
   const first = cycle1.weeks[cycle1.weeks.length - 1].posts[0];
   await post('/api/edit', { index: 0, text: first.draft.replace('Come say hi at the counter.', 'See you at the counter, 6 AM to 2 PM.') });
-  await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments, no new customers' });
+  // The result goes on a post the plan really has: the giveaway when the planner made one, else the first post.
+  const planned = (cycle1.weeks[cycle1.weeks.length - 1].posts as { plan: { topic: string } }[]).map((p) => p.plan.topic);
+  const flop = planned.find((t) => /giveaway/i.test(t)) ?? planned[0];
+  if (flop) await post('/api/result', { topic: flop, outcome: 'flopped: 3 comments, no new customers' });
   await post('/api/customer', { text: 'Came by at 11 on Saturday and the cardamom buns were sold out again.' });
   await post('/api/week', { goal: 'fill the Saturday rush' });
   await post('/api/week', { goal: 'sell out the sourdough' });

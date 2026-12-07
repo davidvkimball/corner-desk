@@ -151,3 +151,60 @@ test('dashboard: the owner saves their version of a post and Meko learns from it
     app.close();
   }
 });
+
+test('findPost: exact topic first, else the one topic containing the words, never a guess', async () => {
+  const { findPost } = await import('../src/team.ts');
+  const posts = [{ topic: 'Cardamom buns sell out by 10 AM on Saturdays' }, { topic: 'Preorder your Saturday sourdough by 6 PM Friday' }, { topic: 'sourdough' }];
+  assert.equal(findPost(posts, 'Sourdough'), posts[2], 'exact match wins over a partial one');
+  assert.equal(findPost(posts.slice(0, 2), 'sourdough'), posts[1]);
+  assert.equal(findPost(posts.slice(0, 2), 'saturday'), undefined, 'two posts match: ambiguous');
+  assert.equal(findPost(posts, 'giveaway'), undefined);
+  assert.equal(findPost(posts, '  '), undefined);
+});
+
+// A planner that writes long, specific topics the way Claude does, and never plans a giveaway.
+const realisticTopics = () => {
+  const inner = new ScriptedLLM();
+  return {
+    async complete(req: { system: string; prompt: string; maxTokens?: number }) {
+      const reply = await inner.complete(req);
+      if (!req.system.startsWith('You plan')) return reply;
+      const topics = ['Cardamom buns sell out by 10 AM on Saturdays', 'Preorder your Saturday sourdough by 6 PM Friday', 'Weekday coffee before work'];
+      const posts = (JSON.parse(reply).posts as { channel: string; angle: string }[]).map((p, i) => ({ ...p, topic: topics[i] }));
+      return JSON.stringify({ posts });
+    },
+  };
+};
+
+test('dashboard: a result lands on a post the plan really has, by a word from its topic', async () => {
+  const app = createApp({ meko: new MemoryMeko(), llm: realisticTopics(), business: SAMPLE_BUSINESS });
+  await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+  try {
+    await post('/api/week', { goal: 'fill the Saturday rush' });
+    const missing = await post('/api/result', { topic: 'giveaway', outcome: 'flopped' });
+    assert.equal(missing.status, 400);
+    assert.match((await missing.json()).error, /Preorder your Saturday sourdough by 6 PM Friday/, 'the error lists the topics to pick from');
+    assert.equal((await post('/api/result', { topic: 'saturday', outcome: 'flopped' })).status, 400, 'ambiguous');
+    const ok = await (await post('/api/result', { topic: 'sourdough', outcome: 'flopped: 2 preorders, most people walked in instead' })).json();
+    assert.deepEqual(ok.results, [{ topic: 'Preorder your Saturday sourdough by 6 PM Friday', outcome: 'flopped: 2 preorders, most people walked in instead' }]);
+  } finally {
+    app.close();
+  }
+});
+
+test('the demo story records its result on a topic the plan contains, even without a giveaway', async () => {
+  const { seedStory } = await import('../scripts/seed.ts');
+  const app = createApp({ meko: new MemoryMeko(), llm: realisticTopics(), business: SAMPLE_BUSINESS });
+  await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  try {
+    await seedStory(base);
+    const state = await (await fetch(base + '/api/state')).json();
+    assert.equal(state.results.length, 1);
+    assert.ok(state.weeks[0].posts.some((p: { plan: { topic: string } }) => p.plan.topic === state.results[0].topic));
+  } finally {
+    app.close();
+  }
+});

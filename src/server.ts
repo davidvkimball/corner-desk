@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { MemoryMeko, type ContextStore } from './meko.ts';
 import type { LLM } from './llm.ts';
-import { AGENTS, learnFromEdit, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
+import { AGENTS, findPost, learnFromEdit, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
 
 export interface TeamState {
   business: Business;
@@ -77,8 +77,8 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
       } else if (req.method === 'POST' && url.pathname === '/api/result') {
         const { topic, outcome } = (await body(req)) as { topic?: string; outcome?: string };
         const last = state.weeks.at(-1);
-        const post: PlannedPost | undefined = last?.posts.find((p) => p.plan.topic === topic)?.plan;
-        if (!post || !outcome?.trim()) return json(res, 400, { error: 'Pick a post from the latest cycle and say how it did.' });
+        const post: PlannedPost | undefined = typeof topic === 'string' ? findPost((last?.posts ?? []).map((p) => p.plan), topic) : undefined;
+        if (!post || !outcome?.trim()) return json(res, 400, { error: `Pick one post from the latest cycle (a word from its topic is enough) and say how it did. Topics: ${(last?.posts ?? []).map((p) => p.plan.topic).join('; ') || 'none yet'}` });
         await recordResult(deps.meko, post, outcome.trim());
         state.results.push({ topic: post.topic, outcome: outcome.trim() });
         json(res, 200, state);

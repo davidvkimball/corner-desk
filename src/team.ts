@@ -165,6 +165,20 @@ export async function learnFromEdit(llm: LLM, meko: ContextStore, business: Busi
   return lesson;
 }
 
+/**
+ * The planned post the owner means: the exact topic, or else the one post whose topic contains the
+ * words given (a real model plans topics like "Preorder your Saturday sourdough by 6 PM Friday", so
+ * the owner can just say "sourdough"). Undefined when nothing matches or more than one post does.
+ */
+export function findPost<T extends { topic: string }>(posts: T[], topic: string): T | undefined {
+  const t = topic.trim().toLowerCase();
+  if (!t) return undefined;
+  const exact = posts.filter((p) => p.topic.trim().toLowerCase() === t);
+  if (exact.length) return exact[0];
+  const partial = posts.filter((p) => p.topic.toLowerCase().includes(t));
+  return partial.length === 1 ? partial[0] : undefined;
+}
+
 /** The owner reports how a post did; the planner reads these next week. */
 export async function recordResult(meko: ContextStore, post: PlannedPost, outcome: string): Promise<void> {
   await meko.add(`Result: ${post.channel} post about ${post.topic} (${post.angle}): ${outcome}`, AGENTS.owner);
