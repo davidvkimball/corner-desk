@@ -42,6 +42,9 @@
   .who { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); display: block; }
   .empty { color: var(--dim); }
   .status { color: var(--dim); min-height: 1.4em; margin: 8px 0 0; }
+  .meko { font-size: 14px; color: var(--dim); margin: 0 0 10px; }
+  .meko a { color: var(--accent); margin-right: 14px; }
+  .meko a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   details.read { margin: 8px 0 0; font-size: 14px; color: var(--dim); }
   details.read summary { cursor: pointer; }
   details.read summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -69,6 +72,7 @@
   <div class="grid">
     <section>
       <h2 id="posts-title">this week's posts</h2>
+      <p class="meko" id="meko-week" hidden></p>
       <div id="plan-read"></div>
       <div id="posts"><p class="empty">The posts the team writes show here.</p></div>
       <h2>how did a post do?</h2>
@@ -85,6 +89,7 @@
     </section>
     <section>
       <h2>shared lessons</h2>
+      <p class="meko" id="meko-lessons" hidden></p>
       <ul id="lessons"><li class="empty">Lessons the reviewer saves to Meko show here.</li></ul>
       <h2>results</h2>
       <ul id="results"><li class="empty">Results you record show here. The planner reads them.</li></ul>
@@ -122,6 +127,18 @@
       }).join('');
       const last = s.weeks[s.weeks.length - 1];
       $('posts-title').textContent = `week ${last.week}'s posts`;
+      // Links into Meko's own web UI: each agent's decision trace for the week, the posts artifact, the menu.
+      const ui = s.mekoUi && /^https?:\/\//.test(s.mekoUi) ? s.mekoUi : '';
+      const conv = last.conversations || {};
+      const links = ui ? [
+        ...['planner', 'writer', 'reviewer'].filter((a) => conv[a]).map((a) => `<a href="${esc(ui)}/conversations/${encodeURIComponent(conv[a])}" target="_blank">${a}'s decisions</a>`),
+        last.artifact ? `<a href="${esc(ui)}/artifacts" target="_blank">posts file</a>` : '',
+        `<a href="${esc(ui)}/knowledge" target="_blank">menu</a>`,
+      ].filter(Boolean) : [];
+      $('meko-week').hidden = !links.length;
+      $('meko-week').innerHTML = links.length ? `Open in Meko: ${links.join('')}` : '';
+      $('meko-lessons').hidden = !ui;
+      $('meko-lessons').innerHTML = ui ? `<a href="${esc(ui)}/memories" target="_blank">every memory, by agent, in Meko</a>` : '';
       $('plan-read').innerHTML = last.planContext ? readFirst(last.planContext, false, 'Planner') : '';
       $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">

@@ -40,7 +40,7 @@ pnpm typecheck
 3. `pnpm check`: runs every Meko call Corner Desk makes once, on a scratch datapack ("Corner Desk check"), plus one Claude call, and prints ok, WARN or FAIL for each. Fix any FAIL before the real run.
 4. `node scripts/week.ts plan "fill the Saturday rush"`
 5. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`
-6. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
+6. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log. With a real Meko, the dashboard links straight into Meko's web UI (same address as the API, turn it on with `meko ui start`): each agent's decision trace for the week, the posts file, the menu, and every memory by agent.
 
 Another business: `BUSINESS=examples/bike-shop.json pnpm start` (or with `week.ts`) runs the same team for a bike repair shop, in its own datapack. Write your own file with the same shape: name, what, facts and a Markdown price list.
 

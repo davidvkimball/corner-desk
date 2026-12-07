@@ -15,6 +15,8 @@ export interface TeamState {
   results: { topic: string; outcome: string }[];
   customers: string[];
   lessons: { text: string; agent: string; collective?: boolean }[];
+  /** The datapack's page in Meko's web UI, when the store is a real Meko. */
+  mekoUi?: string;
 }
 
 export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string; weeksBefore?: number; onWeek?: (report: WeekReport) => void }): Server {
@@ -52,6 +54,7 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
           if (!taught) {
             await teachBusiness(deps.meko, deps.business);
             taught = true;
+            if (deps.meko.uiUrl) state.mekoUi = await deps.meko.uiUrl().catch(() => undefined);
           }
           const report = await runWeek(deps.llm, deps.meko, deps.business, (goal ?? '').trim() || 'bring in new customers this week', (deps.weeksBefore ?? 0) + state.weeks.length + 1);
           state.weeks.push(report);

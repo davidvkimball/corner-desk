@@ -58,3 +58,37 @@ test('dashboard API refuses cross-site and non-JSON posts, and bad JSON is a 400
     app.close();
   }
 });
+
+test('dashboard links into Meko\'s web UI: the datapack page, set once a week runs', async () => {
+  const meko = Object.assign(new MemoryMeko(), { uiUrl: async () => 'http://127.0.0.1:7777/datapacks/dp-1' });
+  const app = createApp({ meko, llm: new ScriptedLLM(), business: SAMPLE_BUSINESS });
+  await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await (await fetch(base + '/api/state')).json()).mekoUi, undefined);
+    const s = await (await fetch(base + '/api/week', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+    assert.equal(s.mekoUi, 'http://127.0.0.1:7777/datapacks/dp-1');
+    const page = await (await fetch(base + '/')).text();
+    assert.match(page, /id="meko-week"/);
+    assert.doesNotMatch(page, /rel="no/, 'no rel attributes on links');
+  } finally {
+    app.close();
+  }
+  // The offline stand-in has no web UI, so no links.
+  const offline = createApp({ meko: new MemoryMeko(), llm: new ScriptedLLM(), business: SAMPLE_BUSINESS });
+  await new Promise<void>((r) => offline.listen(0, '127.0.0.1', r));
+  try {
+    const port = (offline.address() as AddressInfo).port;
+    const s = await (await fetch(`http://127.0.0.1:${port}/api/week`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+    assert.equal(s.mekoUi, undefined);
+  } finally {
+    offline.close();
+  }
+});
+
+test('HttpMeko.uiUrl is the datapack page at the API address', async () => {
+  const { HttpMeko } = await import('../src/meko.ts');
+  const fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ data: [{ datapack_id: 'dp 1', datapack_name: 'Bakery' }] }) });
+  const meko = new HttpMeko({ baseUrl: 'http://127.0.0.1:7801/', datapack: 'Bakery', fetch });
+  assert.equal(await meko.uiUrl(), 'http://127.0.0.1:7801/datapacks/dp%201');
+});

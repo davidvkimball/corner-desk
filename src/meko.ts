@@ -56,6 +56,8 @@ export interface ContextStore {
    * promoted, and an error when Meko stopped partway (the ids it promoted before that still count).
    */
   promote?(ids: string[], agentId: string, conversationId: string): Promise<{ promoted: string[]; error?: string }>;
+  /** The datapack's page in Meko's web UI (same address as the API); tabs and conversations hang off it. */
+  uiUrl?(): Promise<string>;
   /** Past decisions: turns from earlier conversations near the query (Meko's conversation search; the caller's own conversation is left out). */
   pastTurns?(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
   /** Keep a file in the datapack (each week's posts); returns its SHA-256. */
@@ -109,6 +111,15 @@ export class HttpMeko implements ContextStore {
       throw new Error(`Meko ${method} ${path} failed (${res.status}): ${why}`);
     }
     return (envelope ? envelope.data : parsed) as T;
+  }
+
+  /**
+   * Meko serves its web UI at the API's own address (internal/server: every GET no other route
+   * takes), with pages at /datapacks/<id>/<tab>[/<item>] (web_ui/src/lib/route.ts). Browsers on
+   * this computer need no token; the UI must be on (meko ui start).
+   */
+  async uiUrl(): Promise<string> {
+    return `${this.base}/datapacks/${encodeURIComponent(await this.datapack())}`;
   }
 
   /** Find the team's datapack by name, or make it. */
