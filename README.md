@@ -37,9 +37,10 @@ pnpm typecheck
 
 1. Install and start Meko local (Linux or Apple Silicon Mac): see https://docs.mekodata.ai/quick-start, then run `meko start`. If it reports a port other than 7777, `export MEKO_URL=http://127.0.0.1:<port>`.
 2. `export MEKO_TOKEN=$(meko token) ANTHROPIC_API_KEY=...`
-3. `node scripts/week.ts plan "fill the Saturday rush"`
-4. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`
-5. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
+3. `pnpm check`: runs every Meko call Corner Desk makes once, on a scratch datapack ("Corner Desk check"), plus one Claude call, and prints ok, WARN or FAIL for each. Fix any FAIL before the real run.
+4. `node scripts/week.ts plan "fill the Saturday rush"`
+5. `node scripts/week.ts result "giveaway" "flopped: 3 comments, no new customers"`
+6. Run `plan` again and watch the plan change and the rejections fall. Or use the dashboard: `pnpm start` (with both variables set) and open http://127.0.0.1:4600. Open `meko ui` to see the memories, which agent wrote each, and the search calls in Meko's call log.
 
 Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default the business name), `CLAUDE_MODEL` (default `claude-sonnet-5-5`), `BUSINESS` (a JSON file shaped like `SAMPLE_BUSINESS` in `src/offline.ts`).
 

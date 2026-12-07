@@ -395,3 +395,13 @@ test('a promotion Meko stops partway still reports the lessons it moved', async 
   assert.deepEqual(r.promoted, ['m-1']);
   assert.match(r.error ?? '', /context_engine_unavailable/);
 });
+
+test('the setup check runs every Meko call once and reports each step', async () => {
+  const { runCheck } = await import('../src/check.ts');
+  const steps = await runCheck(new MemoryMeko(), { complete: async () => 'ok' }, { tries: 1, waitMs: 0 });
+  assert.deepEqual(steps.map((s) => s.status), Array(steps.length).fill('ok'), JSON.stringify(steps, null, 1));
+  assert.equal(steps.length, 10);
+  const down = await runCheck(new HttpMeko({ datapack: 'x', fetch: async () => { throw new Error('ECONNREFUSED'); } }), undefined, { tries: 1, waitMs: 0 });
+  assert.equal(down[0].status, 'fail');
+  assert.match(down[0].detail, /meko start/);
+});
