@@ -47,7 +47,7 @@ export interface ContextStore {
   /** Record one decision (a turn) in that conversation. Record it after the memories it saved. */
   turn?(conversationId: string, agentId: string, turn: Turn): Promise<void>;
   /** Put a document (the owner's menu) in the datapack's knowledge base. Same bytes twice are kept once. */
-  addKnowledge?(file: { filename: string; content: string }): Promise<void>;
+  addKnowledge?(file: { filename: string; content: string }): Promise<{ state?: string; message?: string } | void>;
   /** Knowledge-base passages, most relevant first, as hits from agent "knowledge". */
   knowledge?(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
   /**
@@ -190,15 +190,19 @@ export class HttpMeko implements ContextStore {
    * the document is written under .corner-desk/knowledge first. Needs MEKO_TOKEN and a Meko that
    * runs on this computer as the same user. Indexing runs in the background.
    */
-  async addKnowledge(file: { filename: string; content: string }): Promise<void> {
+  async addKnowledge(file: { filename: string; content: string }): Promise<{ state?: string; message?: string }> {
     const { mkdirSync, writeFileSync } = await import('node:fs');
     const { join, resolve } = await import('node:path');
-    const dir = resolve(this.opts.knowledgeDir ?? '.corner-desk/knowledge');
+    // One folder per datapack, so two businesses run from the same folder never share a file Meko reads.
+    const dir = resolve(this.opts.knowledgeDir ?? join('.corner-desk/knowledge', this.opts.datapack.replace(/[^\w.-]/g, '_')));
     mkdirSync(dir, { recursive: true });
     const path = join(dir, file.filename.replace(/[^\w.-]/g, '_'));
     writeFileSync(path, file.content);
     const datapack_id = await this.datapack();
-    await this.tool('knowledgebase_upload_file', { path, conversation_id: 'corner-desk-owner', agent_id: 'owner', datapack_id });
+    // The reply is the file's status (wire.UploadedFile): state is usually "indexing", "failed" on a bad file.
+    const r = await this.tool<{ state?: string; message?: string }>('knowledgebase_upload_file', { path, conversation_id: 'corner-desk-owner', agent_id: 'owner', datapack_id });
+    if (r && typeof r === 'object' && r.state === 'failed') throw new Error(`Meko could not index ${file.filename}: ${r.message ?? 'failed'}`);
+    return r && typeof r === 'object' ? { state: r.state, message: r.message } : {};
   }
 
   async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {

@@ -45,9 +45,11 @@ export async function runCheck(meko: ContextStore, llm?: LLM, opts: { tries?: nu
   });
 
   let conv = '';
+  const skip = (name: string, why: string) => steps.push({ name, status: 'skip', detail: why });
   if (meko.conversation) {
     await step('create a conversation (MCP conversation_create)', async () => `id ${(conv = await meko.conversation!('reviewer', 'Corner Desk check', `corner-desk-check ${new Date().toISOString()}`))}`);
   }
+  if (!conv) skip('record a decision, keep an artifact, promote', 'no conversation, so these were not tried');
   if (meko.turn && conv) {
     await step('record a decision (MCP conversation_add_message)', async () => {
       await meko.turn!(conv, 'reviewer', { input: 'check', output: 'ok', reasoning: 'Corner Desk setup check.' });
@@ -57,8 +59,8 @@ export async function runCheck(meko: ContextStore, llm?: LLM, opts: { tries?: nu
 
   if (meko.addKnowledge && meko.knowledge) {
     const ok = await step('upload the menu (MCP knowledgebase_upload_file)', async () => {
-      await meko.addKnowledge!({ filename: 'check-menu.md', content: '# Check menu\n\n## Pastries\n\n- Cardamom bun: $4.50\n' });
-      return 'uploaded';
+      const r = await meko.addKnowledge!({ filename: 'check-menu.md', content: '# Check menu\n\n## Pastries\n\n- Cardamom bun: $4.50\n' });
+      return r && r.state ? `uploaded (state: ${r.state})` : 'uploaded';
     });
     if (ok) {
       await step('search the knowledge base (REST search, force_source knowledge_base)', async () => {
@@ -80,7 +82,8 @@ export async function runCheck(meko: ContextStore, llm?: LLM, opts: { tries?: nu
     });
     if (promoted) {
       await step('find the promoted memory in the knowledge base', async () => {
-        const hit = await eventually(async () => (await meko.knowledge!('does the bakery deliver pickup only', 'writer', 8)).find((h) => h.collective));
+        // Match this run's memory: the scratch datapack keeps the copies earlier runs promoted.
+        const hit = await eventually(async () => (await meko.knowledge!('does the bakery deliver pickup only', 'writer', 8)).find((h) => h.collective && h.id === memoryId));
         return hit ? `found it, from agent "${hit.agentId}"` : { status: 'warn', detail: 'not found yet; it may be waiting for its embedding' };
       });
     }

@@ -14,6 +14,10 @@ console.log(`Checking Meko at ${process.env.MEKO_URL ?? 'http://127.0.0.1:7777'}
 const steps = await runCheck(meko, llm);
 const mark = { ok: 'ok  ', warn: 'WARN', fail: 'FAIL', skip: 'skip' } as const;
 for (const s of steps) console.log(`${mark[s.status]}  ${s.name}: ${s.detail}`);
-const failed = steps.filter((s) => s.status === 'fail').length;
-console.log(failed ? `\n${failed} step${failed === 1 ? '' : 's'} failed. Copy this output into the next session's notes.` : '\nAll calls work. Next: pnpm start, or node scripts/week.ts plan "fill the Saturday rush".');
+const count = (st: string) => steps.filter((s) => s.status === st).length;
+const [failed, warned, skipped] = [count('fail'), count('warn'), count('skip')];
+if (failed) console.log(`\n${failed} step${failed === 1 ? '' : 's'} failed. Copy this output into the next session's notes.`);
+else if (warned || skipped) console.log(`\nNo failures, but ${warned} warning${warned === 1 ? '' : 's'} and ${skipped} skipped: not everything was checked. Run it again in a minute (Meko may still be indexing), and set ANTHROPIC_API_KEY to check Claude.`);
+else console.log('\nAll calls work. Next: pnpm start, or node scripts/week.ts plan "fill the Saturday rush".');
+console.log('(The scratch datapack "Corner Desk check" keeps one promoted memory per run; delete it in meko ui whenever you like.)');
 process.exit(failed ? 1 : 0);

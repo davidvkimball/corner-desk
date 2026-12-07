@@ -1,4 +1,4 @@
-// Offline demo: two weeks of the team on an in-memory Meko with a scripted
+// Offline demo: three weeks of the team on an in-memory Meko with a scripted
 // model, no keys, no server. Shows the reviewer's lessons reaching the writer
 // through shared memory, and the owner's results changing the plan.
 //

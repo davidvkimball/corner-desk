@@ -28,7 +28,7 @@ Under each post, "Writer read first" lists what the writer pulled from Meko befo
 ```sh
 pnpm install
 pnpm start:demo  # dashboard at http://127.0.0.1:4600 on an in-memory Meko with a scripted model
-pnpm demo      # the same two weeks for Alder Street Bakery, in the terminal
+pnpm demo      # the same three weeks for Alder Street Bakery, in the terminal
 pnpm test
 pnpm typecheck
 ```
@@ -48,7 +48,7 @@ Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default
 
 ## The menu, in Meko's knowledge base
 
-The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. If the upload fails, the team carries on with the facts alone.
+The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/<datapack>/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. If the upload fails, the team carries on with the facts alone.
 
 ## Proven lessons become collective memory
 
@@ -56,7 +56,7 @@ A reviewer lesson starts as one agent's memory. When a week goes by with every p
 
 ## Tokens: learning costs less
 
-Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory pays for itself: in the offline demo week 1 takes 13 calls (about 1,570 tokens per approved post) and week 2 takes 7 (about 870), a 45% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (41 to 20 in the demo).
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory pays for itself: in the offline demo week 1 takes 13 calls (about 1,570 tokens per approved post) and week 2 takes 7 (about 870), a 45% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (56 to 26 in the demo).
 
 ## Decision traces in Meko
 
@@ -67,7 +67,8 @@ Each week every agent gets its own Meko conversation ("Alder Street Bakery, week
 ![Architecture: the owner and three agents share one Meko datapack: memories, knowledge base with collective memory, conversations and artifacts](docs/architecture.svg)
 
 
-- `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus two MCP tool calls for conversations, and `MemoryMeko`, an in-memory stand-in with the same interface.
+- `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus five MCP tool calls (`conversation_create`, `conversation_add_message`, `knowledgebase_upload_file`, `artifact_put`, `memory_promote`); search uses `force_source` `memory` or `knowledge_base`. `MemoryMeko` is an in-memory stand-in with the same interface.
+- `src/check.ts` and `scripts/check.ts`: `pnpm check`, the setup smoke test (every Meko call once on a scratch datapack, plus one Claude call).
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
 - `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`, and a meter that counts each week's tokens.
 - `src/server.ts` and `public/index.html`: the dashboard (node:http, one page, no framework).
