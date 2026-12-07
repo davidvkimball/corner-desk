@@ -424,6 +424,9 @@ test('the planner reads its past plans through Meko conversation search, and say
   await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
   const planner = meko.conversations.filter((c) => c.agentId === AGENTS.planner).at(-1)!;
   assert.match(planner.turns[0].input, /Your past plans \(from Meko conversations/);
+  // The planner sees the plan it made in week 1, not its old prompt, and never another agent's turn.
+  assert.match(planner.turns[0].input, /- Plan for "fill the Saturday rush": Instagram: cardamom buns \(Saturday morning ritual\); Facebook: giveaway/);
+  assert.doesNotMatch(planner.turns[0].input.split('Your past plans')[1], /Topic:|<draft>/);
   assert.match(planner.turns[0].reasoning ?? '', /past decisions? from earlier conversations/);
   assert.ok(meko.log.some((l) => l.text.startsWith('conversations:') && l.conversationId === planner.id));
 
@@ -438,13 +441,25 @@ test('HttpMeko searches past conversations and keeps one hit per turn', async ()
   const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
     if (url.endsWith('/api/v1/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ datapack_id: 'dp-1', datapack_name: 'Bakery' }] }) };
     sentBody = JSON.parse(init.body!);
-    const hit = (m: string, d: number) => ({ content: `Plan posts.   ${m}`, distance: d, rerank_score: null, conversation_id: 'c1', message_id: m, user_id: 'u' });
-    return { ok: true, status: 200, text: async () => JSON.stringify({ data: { results: { knowledge_base: null, memory: null, conversation: { hits: [hit('m1', 0.2), hit('m1', 0.3), hit('m2', 0.4)], thread: [] } } } }) };
+    const hit = (m: string, d: number) => ({ content: `chunk of ${m}`, distance: d, rerank_score: null, conversation_id: 'c1', message_id: m, user_id: 'u' });
+    const thread = [{ content: 'Goal this week: whole turn m1', conversation_id: 'c1', message_id: 'm1', user_id: 'u' }];
+    return { ok: true, status: 200, text: async () => JSON.stringify({ data: { results: { knowledge_base: null, memory: null, conversation: { hits: [hit('m1', 0.2), hit('m1', 0.3), hit('m2', 0.4)], thread } } } }) };
   };
   const meko = new HttpMeko({ datapack: 'Bakery', fetch });
   const hits = await meko.pastTurns('plans', 'planner', 3, 'c9');
   assert.deepEqual(sentBody, { query: 'plans', limit: 3, agent_id: 'planner', force_source: 'conversation', conversation_id: 'c9' });
   assert.deepEqual(hits.map((h) => h.id), ['conv:c1:m1', 'conv:c1:m2']);
-  assert.equal(hits[0].memory, 'Plan posts. m1');
+  assert.equal(hits[0].memory, 'Goal this week: whole turn m1', 'the whole turn from the thread');
+  assert.equal(hits[1].memory, 'chunk of m2', 'the chunk when the thread lacks the turn');
   assert.equal(hits[0].agentId, 'past decision');
+});
+
+test('pastPlan keeps planner turns only and reads the reply, not the prompt template', async () => {
+  const { pastPlan } = await import('../src/team.ts');
+  const prompt = 'Goal this week: sell bread\n\nShared memory:\n- (owner) x\n\nPlan exactly 3 posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}';
+  const reply = '{"posts":[{"channel":"Email","topic":"rye","angle":"new loaf"}]}';
+  const hit = { id: 'conv:c:1', memory: `${prompt}\n\n${reply}`, score: 1, agentId: 'past decision' };
+  assert.equal(pastPlan(hit)?.memory, 'Plan for "sell bread": Email: rye (new loaf)');
+  assert.equal(pastPlan({ ...hit, memory: 'Topic: rye\n\nFresh bread' }), undefined);
+  assert.equal(pastPlan({ ...hit, memory: prompt }), undefined, 'a prompt with no reply is no plan');
 });

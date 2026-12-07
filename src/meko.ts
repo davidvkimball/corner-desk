@@ -238,20 +238,23 @@ export class HttpMeko implements ContextStore {
 
   async pastTurns(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
     const id = await this.datapack();
-    const r = await this.call<{ results?: { conversation?: { hits?: { content: string; distance?: number; conversation_id: string; message_id: string }[] | null } | null }; token_savings?: TokenSavingsReply }>(
+    const r = await this.call<{ results?: { conversation?: { hits?: { content: string; distance?: number; conversation_id: string; message_id: string }[] | null; thread?: { content: string; conversation_id: string; message_id: string }[] | null } | null }; token_savings?: TokenSavingsReply }>(
       'POST',
       `/datapacks/${id}/search`,
       { query, limit, agent_id: agentId, force_source: 'conversation', ...(conversationId ? { conversation_id: conversationId } : {}) },
     );
     addSavings(this.savings, r.token_savings);
-    // Hits are chunks of past turns; keep the nearest chunk of each turn.
+    // Hits are 1 KB chunks of past turns (prompt then reply); the thread carries whole turns. Return
+    // the whole turn for each hit when the thread has it, nearest first, one per turn.
+    const conv = r.results?.conversation;
+    const whole = new Map((conv?.thread ?? []).map((t) => [`${t.conversation_id}:${t.message_id}`, t.content]));
     const seen = new Set<string>();
     const out: MemoryHit[] = [];
-    for (const h of r.results?.conversation?.hits ?? []) {
-      const key = `conv:${h.conversation_id}:${h.message_id}`;
+    for (const h of conv?.hits ?? []) {
+      const key = `${h.conversation_id}:${h.message_id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: key, memory: h.content.replace(/\s+/g, ' ').trim().slice(0, 400), score: 1 - (h.distance ?? 1), agentId: 'past decision' });
+      out.push({ id: `conv:${key}`, memory: whole.get(key) ?? h.content, score: 1 - (h.distance ?? 1), agentId: 'past decision' });
       if (out.length >= limit) break;
     }
     return out;
@@ -336,7 +339,7 @@ export class MemoryMeko implements ContextStore {
     const q = words(query);
     return this.conversations
       .filter((c) => c.id !== conversationId)
-      .flatMap((c) => c.turns.map((t, i) => ({ id: `conv:${c.id}:${i}`, memory: `${t.input}\n\n${t.output}`.replace(/\s+/g, ' ').trim().slice(0, 400), agentId: 'past decision', score: [...q].filter((x) => words(`${t.input} ${t.output}`).has(x)).length / (q.size || 1) })))
+      .flatMap((c) => c.turns.map((t, i) => ({ id: `conv:${c.id}:${i}`, memory: `${t.input}\n\n${t.output}`.trim(), agentId: 'past decision', score: [...q].filter((x) => words(`${t.input} ${t.output}`).has(x)).length / (q.size || 1) })))
       .filter((h) => h.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);

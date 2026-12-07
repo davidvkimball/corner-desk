@@ -112,14 +112,16 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
   let past: MemoryHit[] = [];
   if (meko.pastTurns) {
     try {
-      past = await meko.pastTurns(`Plan posts. Goal this week: ${goal}`, AGENTS.planner, 2, conv);
+      // Meko's conversation search has no agent filter: keep only the planner's own turns (its prompt
+      // starts with "Goal this week:") and boil each down to the plan it made.
+      past = (await meko.pastTurns(`Goal this week: ${goal}. Plan posts.`, AGENTS.planner, 6, conv)).map(pastPlan).filter((h): h is MemoryHit => Boolean(h)).slice(0, 2);
     } catch {
       past = [];
     }
   }
   const ask = {
     system: `You plan social posts for ${business.name}, ${business.what}. Use the team's shared memory: repeat what worked, drop what flopped. Reply with JSON only.`,
-    prompt: `Goal this week: ${goal}\n\nShared memory:\n${bullets(context)}${past.length ? `\n\nYour past plans (from Meko conversations; vary topics unless one worked):\n${past.map((p) => `- ${p.memory.slice(-300)}`).join('\n')}` : ''}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
+    prompt: `Goal this week: ${goal}\n\nShared memory:\n${bullets(context)}${past.length ? `\n\nYour past plans (from Meko conversations; vary topics unless one worked):\n${past.map((p) => `- ${p.memory}`).join('\n')}` : ''}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
   };
   let posts: PlannedPost[] = [];
   let reply = '';
@@ -282,6 +284,24 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
     });
   }
   return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), ...(promoted.length ? { promoted } : {}), planContext, tokens, ...(before && meko.savings ? { context: { searches: meko.savings.searches - before.searches, sent: meko.savings.sent - before.sent, saved: meko.savings.saved - before.saved } } : {}) };
+}
+
+/** A past planner turn as one line ("Plan for \"goal\": Instagram: buns (angle); ..."), or undefined for any other turn. */
+export function pastPlan(hit: MemoryHit): MemoryHit | undefined {
+  const text = hit.memory.trim();
+  if (!text.startsWith('Goal this week:')) return undefined;
+  const goal = /^Goal this week: (.*)/.exec(text)?.[1]?.trim() ?? '';
+  // The reply follows the prompt; the prompt's own JSON template comes first, so take the last {"posts".
+  const at = [...text.matchAll(/\{\s*"posts"/g)].at(-1)?.index;
+  if (at === undefined) return undefined;
+  try {
+    // A prompt with no reply leaves only its template ("...", "Instagram|Facebook|..."): not a plan.
+    const posts = toPosts(parseJson<{ posts?: unknown }>(text.slice(at)).posts).filter((p) => p.topic !== '...' && !p.channel.includes('|'));
+    if (!posts.length) return undefined;
+    return { ...hit, memory: `Plan for "${goal}": ${posts.map((p) => `${p.channel}: ${p.topic}${p.angle ? ` (${p.angle})` : ''}`).join('; ')}`.slice(0, 400) };
+  } catch {
+    return undefined;
+  }
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */
