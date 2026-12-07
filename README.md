@@ -14,7 +14,9 @@ So a lesson is taught once and reaches every future draft, and the team's reject
 
 ```
 Week 1: Reviewer rejections: 3   (three lessons saved to Meko)
-Week 2: Reviewer rejections: 0   (the writer read them first)
+Week 2: Reviewer rejections: 0   (the writer read them first; a clean week proves them,
+                                  so they are promoted to Meko's collective memory)
+Week 3: Reviewer rejections: 0   (the writer now reads them from collective memory)
 ```
 
 ![Dashboard after two weeks](docs/dashboard.png)
@@ -44,6 +46,10 @@ Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default
 ## The menu, in Meko's knowledge base
 
 The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. If the upload fails, the team carries on with the facts alone.
+
+## Proven lessons become collective memory
+
+A reviewer lesson starts as one agent's memory. When a week goes by with every post right first time, the lessons the writer read that week have proved themselves, and the reviewer promotes them to the datapack's collective memory with Meko's `memory_promote` (the shared knowledge every agent of the datapack relies on). Promotion moves a memory out of memory search and into the knowledge base, so the writer and the reviewer also search the knowledge base for rules; promoted lessons come back tagged with the agent that taught them (`metadata_filters.source` is `memory`) and show as "collective" on the dashboard. The promotion is a turn in the reviewer's decision trace, and the week's artifact lists what was promoted. It can't be undone in Meko, so Corner Desk only promotes after a clean week, and only lessons the writer actually read.
 
 ## Tokens: learning costs less
 

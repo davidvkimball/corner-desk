@@ -320,3 +320,64 @@ test('a week reports how many Meko searches it made', async () => {
   assert.ok(w2.context.searches > 0 && w2.context.searches < w1.context.searches, 'fewer redrafts, fewer searches');
   assert.ok(w1.context.sent > 0);
 });
+
+test('a clean week promotes the lessons it proved to collective memory, and the team still uses them', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w1 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  assert.equal(w1.promoted, undefined, 'a week with rejections proves nothing');
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  assert.equal(w2.rejections, 0);
+  assert.deepEqual([...(w2.promoted ?? [])].sort(), [...w1.lessonsSaved].sort());
+  // Promoted lessons leave memory search and live in the knowledge base.
+  assert.equal(meko.memories.filter((m) => m.agentId === AGENTS.reviewer).length, 0);
+  assert.equal(meko.passages.filter((p) => p.agentId === AGENTS.reviewer).length, 3);
+  // The reviewer's decision trace says so, and the week's artifact lists them.
+  const reviewerConv = meko.conversations.filter((c) => c.agentId === AGENTS.reviewer).at(-1)!;
+  assert.match(reviewerConv.turns.at(-1)!.reasoning ?? '', /Promoted 3 proven lessons/);
+  assert.match(meko.artifacts.at(-1)!.content, /Promoted to collective memory/);
+
+  const w3 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'sell out the sourdough', 3);
+  assert.equal(w3.rejections, 0, 'the writer still follows them');
+  assert.ok(w3.posts[0].context.some((h) => h.collective && h.agentId === AGENTS.reviewer));
+  assert.equal(w3.promoted, undefined, 'nothing promoted twice');
+  assert.ok(w3.posts.every((p) => !/delivery|best|every day/i.test(p.draft)));
+});
+
+test('HttpMeko promotes through memory_promote and reads promoted chunks back as collective memory', async () => {
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    const body = init.body ? JSON.parse(init.body) : {};
+    sent.push({ url, body });
+    const rest = (data: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ data }) });
+    if (url.endsWith('/api/v1/datapacks') && init.method === 'GET') return rest([{ datapack_id: 'dp-1', datapack_name: 'Bakery' }]);
+    if (url.endsWith('/mcp')) {
+      const text = JSON.stringify({ inserted_ids: ['m-1'], updated_ids: [], not_found_ids: ['m-2'] });
+      return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text }] } }) };
+    }
+    if (url.endsWith('/search')) {
+      return rest({
+        results: {
+          knowledge_base: [
+            { id: 'chunk-9', chunk_text: 'Lesson for writers: pickup only.', document_id: 'conv-1', distance: 0.2, metadata_filters: { source: 'memory', agent_id: 'reviewer', memory_id: 'm-1' } },
+            { id: 'chunk-3', chunk_text: 'Cardamom bun: $4.50', document_id: 'doc-1', distance: 0.4, metadata_filters: {} },
+          ],
+          memory: null,
+          conversation: null,
+        },
+      });
+    }
+    return { ok: false, status: 404, text: async () => '{}' };
+  };
+  const meko = new HttpMeko({ datapack: 'Bakery', fetch });
+  assert.deepEqual(await meko.promote(['m-1', 'm-2'], 'reviewer', 'conv-r'), ['m-1']);
+  const call = sent.find((s) => s.url.endsWith('/mcp'))!.body as { method: string; params: { name: string; arguments: Record<string, unknown> } };
+  assert.equal(call.params.name, 'memory_promote');
+  assert.deepEqual(call.params.arguments, { memory_ids: ['m-1', 'm-2'], agent_id: 'reviewer', conversation_id: 'conv-r', datapack_id: 'dp-1' });
+  const hits = await meko.knowledge('pickup', 'writer', 4);
+  assert.equal(hits.length, 2);
+  assert.deepEqual(hits[0], { id: 'm-1', memory: 'Lesson for writers: pickup only.', score: 0.8, agentId: 'reviewer', collective: true });
+  assert.equal(hits[1].agentId, 'knowledge');
+  assert.equal(hits[1].collective, undefined);
+});

@@ -23,6 +23,7 @@ const show = (r: WeekReport) => {
   if (r.tokens) console.log(`  Model tokens: ${r.tokens.input + r.tokens.output} over ${r.tokens.calls} calls${r.tokens.estimated ? ' (estimated)' : ''}`);
   if (r.context) console.log(`  Meko searches: ${r.context.searches}`);
   for (const l of r.lessonsSaved) console.log(`  Saved to Meko by the reviewer: ${l}`);
+  for (const l of r.promoted ?? []) console.log(`  Proven, promoted to collective memory: ${l}`);
   console.log();
 };
 
@@ -38,4 +39,9 @@ if (giveaway) {
 const week2 = await runWeek(llm, meko, business, 'fill the Saturday rush', 2);
 show(week2);
 
-console.log(`Rejections fell from ${week1.rejections} to ${week2.rejections}. ${meko.memories.length} shared memories, ${llm.calls} model calls.`);
+const week3 = await runWeek(llm, meko, business, 'sell out the sourdough', 3);
+show(week3);
+const fromCollective = week3.posts[0]?.context.filter((h) => h.collective).length ?? 0;
+console.log(`Week 3's first post: the writer read ${fromCollective} lessons from collective memory.`);
+
+console.log(`Rejections: ${week1.rejections}, ${week2.rejections}, ${week3.rejections}. ${meko.memories.length} shared memories, ${llm.calls} model calls.`);

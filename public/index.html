@@ -93,10 +93,13 @@
   function readFirst(context, open) {
     if (!context || !context.length) return '<details class="read"><summary>The writer found nothing in Meko yet.</summary></details>';
     const counts = {};
-    for (const h of context) counts[h.agentId] = (counts[h.agentId] || 0) + 1;
-    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)' };
+    for (const h of context) {
+      const k = h.collective ? 'collective' : h.agentId;
+      counts[k] = (counts[k] || 0) + 1;
+    }
+    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)', collective: 'from collective memory' };
     const summary = Object.entries(counts).map(([a, n]) => `${n} ${label[a] || 'from ' + a}`).join(', ');
-    return `<details class="read"${open ? ' open' : ''}><summary>Writer read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
+    return `<details class="read"${open ? ' open' : ''}><summary>Writer read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}${h.collective ? ', collective' : ''}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
   }
 
   function render(s) {
@@ -122,7 +125,7 @@
         </div>`).join('');
       $('result').topic.innerHTML = last.posts.map((p, i) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
     }
-    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}</span>${esc(l.text)}</li>`).join('');
+    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}${l.collective ? ' &middot; promoted to collective memory' : ''}</span>${esc(l.text)}</li>`).join('');
     if (s.results.length) $('results').innerHTML = s.results.map((r) => `<li><span class="who">owner</span>${esc(r.topic)}: ${esc(r.outcome)}</li>`).join('');
   }
 
@@ -141,7 +144,7 @@
       const s = await call('/api/week', { goal: $('run').goal.value });
       render(s);
       const w = s.weeks[s.weeks.length - 1];
-      $('status').textContent = `Week ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
+      $('status').textContent = `Week ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.promoted && w.promoted.length ? ` ${w.promoted.length} proven lesson${w.promoted.length === 1 ? '' : 's'} promoted to collective memory.` : ''}${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
     } catch (err) {
       $('status').textContent = err.message;
     } finally {

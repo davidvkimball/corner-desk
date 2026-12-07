@@ -59,6 +59,8 @@ export interface WeekReport {
   traceError?: string;
   /** Model tokens the week used (planning, every draft and every review). */
   tokens?: TokenCount;
+  /** Reviewer lessons promoted to Meko's collective memory at the end of this week (a clean week proves them). */
+  promoted?: string[];
   /** Meko's own report on this week's searches: context tokens sent, and saved against sending everything. */
   context?: ContextSavings;
 }
@@ -68,7 +70,7 @@ type Agent = 'planner' | 'writer' | 'reviewer';
 export const AGENTS = { owner: 'owner', planner: 'planner', writer: 'writer', reviewer: 'reviewer' } as const;
 const MAX_DRAFTS = 3;
 
-const bullets = (hits: MemoryHit[]) => (hits.length ? hits.map((h) => `- (${h.agentId}) ${h.memory.replace(/\s*\n\s*/g, ' / ')}`).join('\n') : '- (nothing yet)');
+const bullets = (hits: MemoryHit[]) => (hits.length ? hits.map((h) => `- (${h.agentId}${h.collective ? ', collective memory' : ''}) ${h.memory.replace(/\s*\n\s*/g, ' / ')}`).join('\n') : '- (nothing yet)');
 
 /** Knowledge-base passages, when the store has a knowledge base. */
 const kb = (meko: ContextStore, query: string, agent: string, limit: number, conv?: string) => (meko.knowledge ? meko.knowledge(query, agent, limit, conv) : Promise.resolve([] as MemoryHit[]));
@@ -127,6 +129,8 @@ export async function write(llm: LLM, meko: ContextStore, business: Business, po
     ...(await meko.search(`${post.topic} ${post.angle}`, AGENTS.writer, 5, conv)),
     ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 6, conv)),
     ...(await kb(meko, `${post.topic} price menu`, AGENTS.writer, 2, conv)),
+    // Proven lessons live in collective memory (the knowledge base) once promoted.
+    ...(await kb(meko, `lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 4, conv)),
   ]);
   const fix = problems.length ? `\n\nThe reviewer sent the last draft back:\n${problems.map((p) => `- ${p}`).join('\n')}\nFix every point.` : '';
   const prompt = `Topic: ${post.topic}\nAngle: ${post.angle}\n\nShared memory:\n${bullets(context)}${fix}`;
@@ -143,6 +147,7 @@ export async function review(llm: LLM, meko: ContextStore, business: Business, p
     ...(await meko.search(`rules never always claims ${draft}`, AGENTS.reviewer, 8, conv)),
     ...(await meko.search(`${business.name} facts prices hours`, AGENTS.reviewer, 6, conv)),
     ...(await kb(meko, `menu prices ${post.topic} ${draft}`, AGENTS.reviewer, 3, conv)),
+    ...(await kb(meko, `lesson for writers rules never always claims ${draft}`, AGENTS.reviewer, 4, conv)),
   ]);
   const prompt = `${post.channel} draft:\n<draft>\n${draft}\n</draft>\n\nShared memory:\n${bullets(context)}\n\nJSON: {"ok":true|false,"problems":["..."],"lesson":"Lesson for writers: ..." or null}`;
   const reply = await llm.complete({
@@ -236,17 +241,33 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
     }
     results.push({ plan: p, draft, drafts, problems, reviewed, context: first, ...(error ? { error } : {}) });
   }
+  // A week where every post went out right first time proves the reviewer lessons the writer read:
+  // promote them to the datapack's collective memory, the knowledge every agent relies on.
+  const promoted: string[] = [];
+  const clean = rejections === 0 && results.length > 0 && results.every((r) => r.reviewed && r.drafts === 1 && !r.problems.length && !r.error);
+  if (clean && meko.promote && conv.reviewer) {
+    const proven = new Map<string, string>();
+    for (const r of results) for (const h of r.context) if (h.agentId === AGENTS.reviewer && !h.collective && /^lesson\b/i.test(h.memory)) proven.set(h.id, h.memory);
+    if (proven.size) {
+      await traced(async () => {
+        const done = await meko.promote!([...proven.keys()], AGENTS.reviewer, conv.reviewer!);
+        for (const id of done) if (proven.has(id)) promoted.push(proven.get(id)!);
+      });
+      if (promoted.length) await turn('reviewer', { input: `Week ${week}: every post passed first time.`, output: promoted.map((l) => `- ${l}`).join('\n'), reasoning: `Promoted ${promoted.length} proven lesson${promoted.length === 1 ? '' : 's'} to collective memory: the writer read ${promoted.length === 1 ? 'it' : 'them'} and made none of those mistakes all week.` });
+    }
+  }
   let artifact: string | undefined;
   if (meko.artifact && conv.planner) {
     const md = [`# ${business.name}, week ${week}: ${goal}`, '', `Reviewer rejections: ${rejections}`, '']
       .concat(results.flatMap((r) => [`## ${r.plan.channel}: ${r.plan.topic}`, '', `Angle: ${r.plan.angle}. Drafts: ${r.drafts}.${r.problems.length ? ` Not approved: ${r.problems.join(' ')}` : ''}${r.error ? ` Error: ${r.error}` : ''}`, '', r.draft, '']))
       .concat(lessonsSaved.length ? ['## New lessons', '', ...lessonsSaved.map((l) => `- ${l}`), ''] : [])
+      .concat(promoted.length ? ['## Promoted to collective memory', '', ...promoted.map((l) => `- ${l}`), ''] : [])
       .join('\n');
     await traced(async () => {
       artifact = await meko.artifact!({ filename: `week-${week}-posts.md`, content: md, contentType: 'text/markdown' }, AGENTS.planner, conv.planner!);
     });
   }
-  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), tokens, ...(before && meko.savings ? { context: { searches: meko.savings.searches - before.searches, sent: meko.savings.sent - before.sent, saved: meko.savings.saved - before.saved } } : {}) };
+  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), ...(promoted.length ? { promoted } : {}), tokens, ...(before && meko.savings ? { context: { searches: meko.savings.searches - before.searches, sent: meko.savings.sent - before.sent, saved: meko.savings.saved - before.saved } } : {}) };
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */
@@ -270,8 +291,11 @@ export function toReview(r: Record<string, unknown>): Review {
 function readFrom(context: MemoryHit[]): string {
   if (!context.length) return 'Found nothing in shared memory yet.';
   const n: Record<string, number> = {};
-  for (const h of context) n[h.agentId || 'unknown'] = (n[h.agentId || 'unknown'] ?? 0) + 1;
-  return `Read ${context.length} items from Meko first: ${Object.entries(n).map(([a, k]) => (a === 'knowledge' ? `${k} from the knowledge base` : `${k} from the ${a}`)).join(', ')}.`;
+  for (const h of context) {
+    const key = h.collective ? 'collective' : h.agentId || 'unknown';
+    n[key] = (n[key] ?? 0) + 1;
+  }
+  return `Read ${context.length} items from Meko first: ${Object.entries(n).map(([a, k]) => (a === 'knowledge' ? `${k} from the knowledge base` : a === 'collective' ? `${k} from collective memory` : `${k} from the ${a}`)).join(', ')}.`;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
@@ -279,7 +303,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'nu
 /** True when shared memory already holds this lesson, word for word or very nearly. */
 async function known(meko: ContextStore, lesson: string): Promise<boolean> {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  const hits = await meko.search(lesson, AGENTS.reviewer, 3);
+  const hits = [...(await meko.search(lesson, AGENTS.reviewer, 3)), ...(await kb(meko, lesson, AGENTS.reviewer, 3)).filter((h) => h.collective)];
   // Exact, or nearly the same words: a model rephrases the same lesson from week to week.
   const w = (s: string) => new Set(norm(s).split(' ').filter((x) => x.length > 2));
   const mine = w(lesson);

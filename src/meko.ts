@@ -8,6 +8,8 @@ export interface MemoryHit {
   memory: string;
   score: number;
   agentId: string;
+  /** A memory promoted to the datapack's collective memory: it now comes from the knowledge base. */
+  collective?: boolean;
 }
 
 export interface Turn {
@@ -48,6 +50,11 @@ export interface ContextStore {
   addKnowledge?(file: { filename: string; content: string }): Promise<void>;
   /** Knowledge-base passages, most relevant first, as hits from agent "knowledge". */
   knowledge?(query: string, agentId: string, limit?: number, conversationId?: string): Promise<MemoryHit[]>;
+  /**
+   * Promote proven memories to the datapack's collective memory (Meko's memory_promote). They leave
+   * memory search and are found in the knowledge base instead; it can't be undone. Returns the ids promoted.
+   */
+  promote?(ids: string[], agentId: string, conversationId: string): Promise<string[]>;
   /** Keep a file in the datapack (each week's posts); returns its SHA-256. */
   artifact?(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string>;
 }
@@ -195,13 +202,18 @@ export class HttpMeko implements ContextStore {
 
   async knowledge(query: string, agentId: string, limit = 3, conversationId?: string): Promise<MemoryHit[]> {
     const id = await this.datapack();
-    const r = await this.call<{ results?: { knowledge_base?: { id: string; chunk_text: string; rerank_score?: number; distance?: number }[] | null }; token_savings?: TokenSavingsReply }>(
+    const r = await this.call<{ results?: { knowledge_base?: { id: string; chunk_text: string; rerank_score?: number; distance?: number; metadata_filters?: { source?: string; agent_id?: string; memory_id?: string } | null }[] | null }; token_savings?: TokenSavingsReply }>(
       'POST',
       `/datapacks/${id}/search`,
       { query, limit, agent_id: agentId, force_source: 'knowledge_base', ...(conversationId ? { conversation_id: conversationId } : {}) },
     );
     addSavings(this.savings, r.token_savings);
-    return (r.results?.knowledge_base ?? []).slice(0, limit).map((k) => ({ id: `kb:${k.id}`, memory: k.chunk_text, score: k.rerank_score ?? 1 - (k.distance ?? 1), agentId: 'knowledge' }));
+    // A promoted memory comes back as a chunk with metadata_filters {source: "memory", agent_id, memory_id}.
+    return (r.results?.knowledge_base ?? []).slice(0, limit).map((k) => {
+      const m = k.metadata_filters;
+      const score = k.rerank_score ?? 1 - (k.distance ?? 1);
+      return m?.source === 'memory' && m.memory_id ? { id: m.memory_id, memory: k.chunk_text, score, agentId: m.agent_id || 'collective', collective: true } : { id: `kb:${k.id}`, memory: k.chunk_text, score, agentId: 'knowledge' };
+    });
   }
 
   async artifact(file: { filename: string; content: string; contentType: string }, agentId: string, conversationId: string): Promise<string> {
@@ -215,6 +227,13 @@ export class HttpMeko implements ContextStore {
       datapack_id,
     });
     return r.content_hash ?? '';
+  }
+
+  async promote(ids: string[], agentId: string, conversationId: string): Promise<string[]> {
+    if (!ids.length) return [];
+    const datapack_id = await this.datapack();
+    const r = await this.tool<{ inserted_ids?: string[] }>('memory_promote', { memory_ids: ids, agent_id: agentId, conversation_id: conversationId, datapack_id });
+    return r.inserted_ids ?? [];
   }
 
   async turn(conversationId: string, agentId: string, turn: Turn): Promise<void> {
@@ -236,7 +255,19 @@ export class MemoryMeko implements ContextStore {
   readonly conversations: { id: string; agentId: string; title: string; turns: Turn[] }[] = [];
   readonly artifacts: { filename: string; content: string; agentId: string; conversationId: string }[] = [];
   /** Knowledge passages: one per Markdown section, as Meko chunks a .md file. */
-  readonly passages: { id: string; text: string; file: string }[] = [];
+  readonly passages: { id: string; text: string; file: string; agentId?: string }[] = [];
+
+  async promote(ids: string[], _agentId: string, _conversationId: string): Promise<string[]> {
+    const done: string[] = [];
+    for (const id of ids) {
+      const i = this.memories.findIndex((m) => m.id === id);
+      if (i === -1) continue;
+      const [m] = this.memories.splice(i, 1);
+      this.passages.push({ id: m.id, text: m.memory, file: '', agentId: m.agentId });
+      done.push(id);
+    }
+    return done;
+  }
 
   async addKnowledge(file: { filename: string; content: string }): Promise<void> {
     if (this.passages.some((p) => p.file === file.filename)) return;
@@ -251,7 +282,7 @@ export class MemoryMeko implements ContextStore {
     this.log.push({ op: 'search', agentId, text: `knowledge: ${query}`, conversationId });
     const q = words(query);
     const hits = this.passages
-      .map((p) => ({ id: p.id, memory: p.text, agentId: 'knowledge', score: [...q].filter((x) => words(p.text).has(x)).length / (q.size || 1) }))
+      .map((p) => ({ id: p.id, memory: p.text, agentId: p.agentId ?? 'knowledge', ...(p.agentId ? { collective: true } : {}), score: [...q].filter((x) => words(p.text).has(x)).length / (q.size || 1) }))
       .filter((p) => p.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);

@@ -1,4 +1,4 @@
-// Screenshot of the dashboard after two offline weeks, for the README and the video plan.
+// Screenshot of the dashboard after three offline weeks, for the README and the video plan.
 //   node scripts/shot.ts docs/dashboard.png   (needs Firefox)
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -17,6 +17,7 @@ const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST
 await post('/api/week', { goal: 'fill the Saturday rush' });
 await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments, no new customers' });
 await post('/api/week', { goal: 'fill the Saturday rush' });
+await post('/api/week', { goal: 'sell out the sourdough' });
 const profile = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-shot-'));
 const code = await new Promise((r) => spawn('firefox', ['--headless', '--no-remote', '--profile', profile, '--window-size=1280,1600', '--screenshot', out, base + '/'], { stdio: 'ignore' }).on('exit', r));
 app.close();

@@ -13,7 +13,7 @@ export interface TeamState {
   business: Business;
   weeks: WeekReport[];
   results: { topic: string; outcome: string }[];
-  lessons: { text: string; agent: string }[];
+  lessons: { text: string; agent: string; collective?: boolean }[];
 }
 
 export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string; weeksBefore?: number; onWeek?: (report: WeekReport) => void }): Server {
@@ -56,6 +56,11 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
           state.weeks.push(report);
           deps.onWeek?.(report);
           for (const l of report.lessonsSaved) state.lessons.push({ text: l, agent: AGENTS.reviewer });
+          for (const l of report.promoted ?? []) {
+            const known = state.lessons.find((x) => x.text === l);
+            if (known) known.collective = true;
+            else state.lessons.push({ text: l, agent: AGENTS.reviewer, collective: true });
+          }
           json(res, 200, state);
         } finally {
           busy = false;
