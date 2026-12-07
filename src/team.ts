@@ -59,6 +59,8 @@ export interface WeekReport {
   traceError?: string;
   /** Model tokens the week used (planning, every draft and every review). */
   tokens?: TokenCount;
+  /** What the planner read from Meko before planning (owner results, facts, its past plans). */
+  planContext?: MemoryHit[];
   /** Reviewer lessons promoted to Meko's collective memory at the end of this week (a clean week proves them). */
   promoted?: string[];
   /** Meko's own report on this week's searches: context tokens sent, and saved against sending everything. */
@@ -130,7 +132,7 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
     }
   }
   if (!posts.length) throw new Error('The planner did not return any posts.');
-  return { posts, context, turn: { input: ask.prompt, output: reply, reasoning: readFrom([...context, ...past]) } };
+  return { posts, context: [...context, ...past], turn: { input: ask.prompt, output: reply, reasoning: readFrom([...context, ...past]) } };
 }
 
 export async function write(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, problems: string[] = [], conv?: string): Promise<{ draft: string; context: MemoryHit[]; turn: Turn }> {
@@ -199,6 +201,7 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
   const planned = await plan(llm, meko, business, goal, count, conv.planner);
   await turn('planner', planned.turn);
   const posts = planned.posts;
+  const planContext = planned.context;
   const results: PostResult[] = [];
   const lessonsSaved: string[] = [];
   let rejections = 0;
@@ -278,7 +281,7 @@ export async function runWeek(model: LLM, meko: ContextStore, business: Business
       artifact = await meko.artifact!({ filename: `week-${week}-posts.md`, content: md, contentType: 'text/markdown' }, AGENTS.planner, conv.planner!);
     });
   }
-  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), ...(promoted.length ? { promoted } : {}), tokens, ...(before && meko.savings ? { context: { searches: meko.savings.searches - before.searches, sent: meko.savings.sent - before.sent, saved: meko.savings.saved - before.saved } } : {}) };
+  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), ...(promoted.length ? { promoted } : {}), planContext, tokens, ...(before && meko.savings ? { context: { searches: meko.savings.searches - before.searches, sent: meko.savings.sent - before.sent, saved: meko.savings.saved - before.saved } } : {}) };
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */

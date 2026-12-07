@@ -69,6 +69,7 @@
   <div class="grid">
     <section>
       <h2 id="posts-title">this week's posts</h2>
+      <div id="plan-read"></div>
       <div id="posts"><p class="empty">The posts the team writes show here.</p></div>
       <h2>how did a post do?</h2>
       <form id="result">
@@ -90,16 +91,16 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   // What the writer pulled from Meko before its first draft, and which agent taught it.
-  function readFirst(context, open) {
-    if (!context || !context.length) return '<details class="read"><summary>The writer found nothing in Meko yet.</summary></details>';
+  function readFirst(context, open, who = 'Writer') {
+    if (!context || !context.length) return `<details class="read"><summary>The ${who.toLowerCase()} found nothing in Meko yet.</summary></details>`;
     const counts = {};
     for (const h of context) {
       const k = h.collective ? 'collective' : h.agentId;
       counts[k] = (counts[k] || 0) + 1;
     }
-    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)', collective: 'from collective memory' };
+    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)', collective: 'from collective memory', 'past decision': 'past plans (Meko conversations)' };
     const summary = Object.entries(counts).map(([a, n]) => `${n} ${label[a] || 'from ' + a}`).join(', ');
-    return `<details class="read"${open ? ' open' : ''}><summary>Writer read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}${h.collective ? ', collective' : ''}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
+    return `<details class="read"${open ? ' open' : ''}><summary>${who} read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}${h.collective ? ', collective' : ''}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
   }
 
   function render(s) {
@@ -114,6 +115,7 @@
       }).join('');
       const last = s.weeks[s.weeks.length - 1];
       $('posts-title').textContent = `week ${last.week}'s posts`;
+      $('plan-read').innerHTML = last.planContext ? readFirst(last.planContext, false, 'Planner') : '';
       $('posts').innerHTML = last.posts.map((p, i) => `
         <div class="post">
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
