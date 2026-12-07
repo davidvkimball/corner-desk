@@ -14,7 +14,10 @@ const app = createApp({ meko: new MemoryMeko(), llm: new ScriptedLLM(), business
 await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
 const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
-await post('/api/week', { goal: 'fill the Saturday rush' });
+const week1 = await (await post('/api/week', { goal: 'fill the Saturday rush' })).json();
+// The owner rewrites the first post's sign-off, so later weeks show the owner's lesson at work.
+const first = week1.weeks[0].posts[0];
+await post('/api/edit', { index: 0, text: first.draft.replace('Come say hi at the counter.', 'See you at the counter, 6 AM to 2 PM.') });
 await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments, no new customers' });
 await post('/api/customer', { text: 'Came by at 11 on Saturday and the cardamom buns were sold out again.' });
 await post('/api/week', { goal: 'sell out the sourdough' });

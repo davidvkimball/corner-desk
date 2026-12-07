@@ -215,7 +215,9 @@ export class HttpMeko implements ContextStore {
     // The reply is the file's status (wire.UploadedFile): state is usually "indexing", "failed" on a bad file.
     const r = await this.tool<{ state?: string; message?: string }>('knowledgebase_upload_file', { path, conversation_id: 'corner-desk-owner', agent_id: 'owner', datapack_id });
     if (r && typeof r === 'object' && r.state === 'failed') throw new Error(`Meko could not index ${file.filename}: ${r.message ?? 'failed'}`);
-    await this.dropOlderCopies(datapack_id, path.slice(dir.length + 1), file.content);
+    // Only once the new copy is searchable, so the team is never left without a menu. While it is
+    // still indexing, the next run (same bytes, already uploaded and completed) does the cleanup.
+    if (r && typeof r === 'object' && r.state === 'completed') await this.dropOlderCopies(datapack_id, path.slice(dir.length + 1), file.content);
     return r && typeof r === 'object' ? { state: r.state, message: r.message } : {};
   }
 

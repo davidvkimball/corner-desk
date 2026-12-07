@@ -79,18 +79,35 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         json(res, 200, state);
       } else if (req.method === 'POST' && url.pathname === '/api/edit') {
         // The owner's own version of a post from the latest week; what they changed becomes a lesson in Meko.
-        const { topic, text } = ((await body(req)) ?? {}) as { topic?: unknown; text?: unknown };
+        // Posts are picked by their place in the week: two posts can share a topic.
+        const { index, text } = ((await body(req)) ?? {}) as { index?: unknown; text?: unknown };
         const last = state.weeks.at(-1);
-        const post = typeof topic === 'string' ? last?.posts.find((p) => p.plan.topic === topic) : undefined;
+        const post = Number.isInteger(index) ? last?.posts[index as number] : undefined;
         if (!post || typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Pick a post from the latest week and paste your version.' });
+        const mine = text.trim();
+        if (mine.length > 3000) return json(res, 400, { error: 'Keep your version under 3,000 characters.' });
+        if (mine === post.draft.trim()) return json(res, 200, { ...state, learned: null });
         if (busy) return json(res, 409, { error: 'A week is running. Try again when it is done.' });
         busy = true;
         try {
-          const lesson = await learnFromEdit(deps.llm, deps.meko, deps.business, post.plan, post.draft, text);
-          post.draft = text.trim().slice(0, 3000);
+          // The owner's version is kept even if learning from it fails.
+          const firstEdit = !post.editedByOwner;
+          post.original ??= post.draft;
+          post.draft = mine;
           post.editedByOwner = true;
+          let lesson: string | undefined;
+          let learnError: string | undefined;
+          // Learn once per post, from the team's own draft: a second edit is the owner changing
+          // their mind, not a new habit, and would leave two lessons that disagree.
+          if (firstEdit) {
+            try {
+              lesson = await learnFromEdit(deps.llm, deps.meko, deps.business, post.plan, post.original, mine);
+            } catch (e) {
+              learnError = e instanceof Error ? e.message : String(e);
+            }
+          }
           if (lesson) state.lessons.push({ text: lesson, agent: AGENTS.owner });
-          json(res, 200, { ...state, learned: lesson ?? null });
+          json(res, 200, { ...state, learned: lesson ?? null, ...(learnError ? { learnError } : {}) });
         } finally {
           busy = false;
         }

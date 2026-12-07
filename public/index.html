@@ -150,7 +150,7 @@
           <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
           <span class="drafts ${p.editedByOwner ? 'owner' : p.drafts === 1 && !p.problems.length ? 'first' : ''}">${p.editedByOwner ? 'your version' : p.reviewed === false ? 'not reviewed' : p.drafts === 1 && !p.problems.length ? 'right first time' : `${p.drafts} drafts`}</span></div>
           <p class="text">${esc(p.draft)}</p>
-          <details class="edit"><summary>edit before you post it</summary><textarea aria-label="Your version of the ${esc(p.plan.channel)} post">${esc(p.draft)}</textarea><button type="button" class="save-edit" data-topic="${esc(p.plan.topic)}">save my version</button></details>
+          <details class="edit"><summary>edit before you post it</summary><textarea aria-label="Your version of the ${esc(p.plan.channel)} post">${esc(p.draft)}</textarea><button type="button" class="save-edit" data-index="${i}">save my version</button></details>
           ${readFirst(p.context, i === 0)}
           ${p.error ? `<p class="warn">Stopped early: ${esc(p.error)}</p>` : ''}
           ${p.problems.length ? `<p class="warn">Reviewer still objects: ${esc(p.problems.join(' '))}</p>` : ''}
@@ -202,9 +202,9 @@
     if (!btn) return;
     btn.disabled = true;
     try {
-      const s = await call('/api/edit', { topic: btn.dataset.topic, text: btn.parentElement.querySelector('textarea').value });
+      const s = await call('/api/edit', { index: Number(btn.dataset.index), text: btn.parentElement.querySelector('textarea').value });
       render(s);
-      $('status').textContent = s.learned ? `Saved to Meko as your lesson: ${s.learned}` : 'Saved your version. Nothing in it the writers need to learn for next time.';
+      $('status').textContent = s.learned ? `Saved to Meko as your lesson: ${s.learned}` : s.learnError ? `Saved your version, but could not learn from it: ${s.learnError}` : 'Saved your version. Nothing in it the writers need to learn for next time.';
     } catch (err) {
       $('status').textContent = err.message;
       btn.disabled = false;

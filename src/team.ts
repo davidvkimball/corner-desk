@@ -44,6 +44,8 @@ export interface PostResult {
   reviewed: boolean;
   /** Set when the owner replaced the draft with their own version (the dashboard's edit). */
   editedByOwner?: boolean;
+  /** The team's own draft, kept when the owner replaces it. */
+  original?: string;
 }
 
 export interface WeekReport {
@@ -139,14 +141,18 @@ export async function recordCustomer(meko: ContextStore, text: string): Promise<
 export async function learnFromEdit(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, before: string, after: string): Promise<string | undefined> {
   const a = after.trim().slice(0, 3000);
   if (!a) throw new Error('Paste your version of the post.');
-  if (a === before.trim()) return undefined;
+  // Nothing to compare against (the writer never produced a draft), or nothing changed.
+  if (!before.trim() || a === before.trim()) return undefined;
   const reply = await llm.complete({
-    system: `You learn from the owner of ${business.name}. The owner rewrote a ${post.channel} draft before posting it. If the change shows a preference a writer should follow every time (wording, sign-off, tone, a fact), state it as one short general lesson for writers that names the exact words cut or added. If it is a one-off change, reply with null. Reply with JSON only.`,
+    system: `You learn from the owner of ${business.name}. The owner rewrote a ${post.channel} draft before posting it. If the change shows a preference a writer should follow every time (wording, sign-off, tone, a fact), state it as one short general lesson for writers that names the exact words cut or added. If it is a one-off change, reply {"lesson": null}. Reply with JSON only.`,
     prompt: `Draft:\n<draft>\n${before.trim()}\n</draft>\n\nOwner's version:\n<owner>\n${a}\n</owner>\n\nJSON: {"lesson":"Lesson for writers: ..." or null}`,
     maxTokens: 300,
   });
-  const lesson = toReview({ lesson: parseJson<Record<string, unknown>>(reply).lesson }).lesson;
-  if (!lesson || (await known(meko, lesson))) return undefined;
+  // A bare null (or no JSON object at all) means nothing to learn.
+  const raw = reply.includes('{') ? str(parseJson<Record<string, unknown>>(reply).lesson) : '';
+  if (!raw || /^(none|null|n\/a)\.?$/i.test(raw)) return undefined;
+  const lesson = /^lesson\b/i.test(raw) ? raw : `Lesson for writers: ${raw}`;
+  if (await known(meko, lesson)) return undefined;
   await meko.add(lesson, AGENTS.owner);
   return lesson;
 }

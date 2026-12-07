@@ -50,7 +50,7 @@ Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default
 
 ## The menu, in Meko's knowledge base
 
-The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/<datapack>/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. Meko keys knowledge files by their content, so when the menu changes Corner Desk deletes the older `menu.md` after the new one is in (the old prices would otherwise stay searchable). If the upload fails, the team carries on with the facts alone.
+The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/<datapack>/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. Meko keys knowledge files by their content, so when the menu changes Corner Desk deletes the older `menu.md` once the new one is indexed (the old prices would otherwise stay searchable; until then both are kept, so the team is never without a menu). If the upload fails, the team carries on with the facts alone.
 
 ## The owner's edits teach the team
 

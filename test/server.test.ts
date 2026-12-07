@@ -93,6 +93,25 @@ test('HttpMeko.uiUrl is the datapack page at the API address', async () => {
   assert.equal(await meko.uiUrl(), 'http://127.0.0.1:7801/datapacks/dp%201');
 });
 
+test('dashboard: the owner\'s version is kept when learning from it fails', async () => {
+  const llm = new ScriptedLLM();
+  const app = createApp({ meko: new MemoryMeko(), llm: { complete: async (req) => (req.system.startsWith('You learn') ? Promise.reject(new Error('model is down')) : llm.complete(req)) }, business: SAMPLE_BUSINESS });
+  await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+  try {
+    const s1 = await (await post('/api/week', {})).json();
+    const res = await post('/api/edit', { index: 1, text: 'My own words.' });
+    assert.equal(res.status, 200);
+    const s = await res.json();
+    assert.equal(s.weeks[0].posts[1].draft, 'My own words.');
+    assert.equal(s.weeks[0].posts[1].original, s1.weeks[0].posts[1].draft);
+    assert.match(s.learnError, /model is down/);
+  } finally {
+    app.close();
+  }
+});
+
 test('dashboard: the owner saves their version of a post and Meko learns from it', async () => {
   const meko = new MemoryMeko();
   const app = createApp({ meko, llm: new ScriptedLLM(), business: SAMPLE_BUSINESS });
@@ -100,17 +119,28 @@ test('dashboard: the owner saves their version of a post and Meko learns from it
   const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
   const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   try {
-    assert.equal((await post('/api/edit', { topic: 'cardamom buns', text: 'x' })).status, 400, 'no week yet');
+    assert.equal((await post('/api/edit', { index: 0, text: 'x' })).status, 400, 'no week yet');
     const s1 = await (await post('/api/week', {})).json();
     const first = s1.weeks[0].posts[0];
-    assert.equal((await post('/api/edit', { topic: 'nope', text: 'x' })).status, 400);
-    assert.equal((await post('/api/edit', { topic: first.plan.topic, text: 7 })).status, 400);
+    assert.equal((await post('/api/edit', { index: 9, text: 'x' })).status, 400);
+    assert.equal((await post('/api/edit', { index: '0', text: 'x' })).status, 400);
+    assert.equal((await post('/api/edit', { index: 0, text: 7 })).status, 400);
+    assert.equal((await post('/api/edit', { index: 0, text: 'x'.repeat(3001) })).status, 400, 'too long is refused, not cut');
+    const same = await (await post('/api/edit', { index: 0, text: ` ${first.draft} ` })).json();
+    assert.equal(same.weeks[0].posts[0].editedByOwner, undefined, 'an unchanged edit is not "your version"');
     const mine = first.draft.replace('Come say hi at the counter.', 'See you Saturday.');
-    const s = await (await post('/api/edit', { topic: first.plan.topic, text: mine })).json();
+    const s = await (await post('/api/edit', { index: 0, text: mine })).json();
     assert.match(s.learned, /owner cut "Come say hi at the counter\." and wrote "See you Saturday\." instead/);
     assert.equal(s.weeks[0].posts[0].draft, mine);
     assert.equal(s.weeks[0].posts[0].editedByOwner, true);
     assert.ok(s.lessons.some((l: { agent: string; text: string }) => l.agent === 'owner' && l.text === s.learned));
+    assert.equal(s.weeks[0].posts[0].original, first.draft);
+    // A second edit of the same post keeps the owner's text but learns nothing more.
+    const again = await (await post('/api/edit', { index: 0, text: first.draft.replace('Come say hi at the counter.', 'See you at the market.') })).json();
+    assert.equal(again.learned, null);
+    assert.match(again.weeks[0].posts[0].draft, /See you at the market\.$/);
+    assert.equal(again.lessons.filter((l: { agent: string }) => l.agent === 'owner').length, 1);
+    assert.equal(meko.memories.filter((m) => m.agentId === 'owner' && /^Lesson/.test(m.memory)).length, 1);
     const page = await (await fetch(base + '/')).text();
     assert.match(page, /save my version/);
   } finally {

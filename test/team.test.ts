@@ -318,7 +318,7 @@ test('HttpMeko removes an older menu.md after the edited one is uploaded, and ke
     const reply = (o: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(o) }] } }) });
     if (body.params.name === 'knowledgebase_delete_document' && body.params.arguments.document_id === 'old-2') return reply({ error: 'document_indexing', detail: 'still indexing' });
     if (body.params.name === 'knowledgebase_delete_document') return reply({ document_id: body.params.arguments.document_id, chunks_deleted: 3 });
-    return reply({ datapack_id: 'dp-1', already_uploaded: false, state: 'indexing' });
+    return reply({ datapack_id: 'dp-1', already_uploaded: true, state: 'completed' });
   };
   const warn = console.warn;
   const warnings: string[] = [];
@@ -326,7 +326,7 @@ test('HttpMeko removes an older menu.md after the edited one is uploaded, and ke
   try {
     const meko = new HttpMeko({ datapack: 'Bakery', fetch, knowledgeDir: dir });
     const r = await meko.addKnowledge({ filename: 'menu.md', content });
-    assert.equal(r.state, 'indexing');
+    assert.equal(r.state, 'completed');
   } finally {
     console.warn = warn;
   }
@@ -560,6 +560,7 @@ test('the owner\'s edit becomes a lesson in Meko, and next week\'s drafts are wr
   assert.match(post.draft, /Come say hi at the counter\.$/);
   // Unchanged, or a one-off change in the middle: nothing to learn.
   assert.equal(await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, `  ${post.draft} `), undefined);
+  assert.equal(await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, '', 'All of my own post.'), undefined, 'no draft to compare against');
   assert.equal(await learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, post.draft.replace('Fresh from Alder Street', 'Warm from Alder Street')), undefined);
   await assert.rejects(learnFromEdit(llm, meko, SAMPLE_BUSINESS, post.plan, post.draft, '   '), /your version/);
   // A new sign-off is a habit: saved as the owner's lesson.
@@ -576,4 +577,30 @@ test('the owner\'s edit becomes a lesson in Meko, and next week\'s drafts are wr
     assert.match(p.draft, /See you at the counter, 6 AM to 2 PM\.$/);
   }
   assert.ok(w2.posts.some((p) => p.context.some((h) => h.agentId === AGENTS.owner && h.memory === lesson)), 'the writer read the owner lesson from Meko');
+});
+
+test('learnFromEdit reads a real model\'s replies: bare null, null lesson, and a lesson without the prefix', async () => {
+  const meko = new MemoryMeko();
+  const post = { channel: 'Instagram', topic: 'buns', angle: 'Saturday' };
+  const said = (reply: string): LLM => ({ complete: async () => reply });
+  assert.equal(await learnFromEdit(said('null'), meko, SAMPLE_BUSINESS, post, 'Old.', 'New.'), undefined);
+  assert.equal(await learnFromEdit(said('{"lesson": null}'), meko, SAMPLE_BUSINESS, post, 'Old.', 'New.'), undefined);
+  assert.equal(await learnFromEdit(said('{"lesson": "The owner signs off with See you soon."}'), meko, SAMPLE_BUSINESS, post, 'Old.', 'New.'), 'Lesson for writers: The owner signs off with See you soon.');
+  assert.equal(meko.memories.at(-1)!.agentId, AGENTS.owner);
+});
+
+test('HttpMeko keeps the older menu while the new one is still indexing', async () => {
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-kb-'));
+  const urls: string[] = [];
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+    urls.push(url);
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    if (url.endsWith('/api/v1/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ datapack_id: 'dp-1', datapack_name: 'Bakery' }] }) };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body?.id, result: { content: [{ type: 'text', text: JSON.stringify({ state: 'indexing' }) }] } }) };
+  };
+  await new HttpMeko({ datapack: 'Bakery', fetch, knowledgeDir: dir }).addKnowledge({ filename: 'menu.md', content: '# Menu\n' });
+  assert.ok(!urls.some((u) => u.includes('/knowledge-bases/documents')), 'no listing or deleting until the new copy is searchable');
 });
