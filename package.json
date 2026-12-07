@@ -12,7 +12,8 @@
     "week": "node scripts/week.ts",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "node scripts/check.ts"
+    "check": "node scripts/check.ts",
+    "proof": "node scripts/proof.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0"

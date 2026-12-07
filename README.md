@@ -71,6 +71,7 @@ Each week every agent gets its own Meko conversation ("Alder Street Bakery, week
 
 - `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus five MCP tool calls (`conversation_create`, `conversation_add_message`, `knowledgebase_upload_file`, `artifact_put`, `memory_promote`); search uses `force_source` `memory`, `knowledge_base` or `conversation`. `MemoryMeko` is an in-memory stand-in with the same interface.
 - `src/check.ts` and `scripts/check.ts`: `pnpm check`, the setup smoke test (every Meko call once on a scratch datapack, plus one Claude call).
+- `scripts/proof.ts`: `pnpm proof`, the shared memory proof: one process (the reviewer) saves a lesson to Meko, then a brand new process (a writer) finds it by searching Meko, attributed to the reviewer. Nothing else connects the two. Uses its own datapack.
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
 - `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`, and a meter that counts each week's tokens.
 - `src/server.ts` and `public/index.html`: the dashboard (node:http, one page, no framework).
