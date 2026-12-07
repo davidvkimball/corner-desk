@@ -2,7 +2,7 @@
 
 A marketing team of AI agents for one small business, a planner, a writer and a reviewer, that learn from each other through shared memory in [Meko](https://github.com/yugabyte/meko).
 
-The agents never pass notes to each other. Everything one of them learns goes into the business's Meko datapack, and every agent searches Meko before it acts:
+The agents never pass what they learn to each other directly. Everything one of them learns goes into the business's Meko datapack, and every agent searches Meko before it acts:
 
 - The **owner** teaches the business once: hours, what it does not offer, brand voice, best sellers, and the menu with prices (in Meko's knowledge base).
 - The **planner** reads what worked and what flopped before planning the week's posts.
@@ -58,7 +58,7 @@ A reviewer lesson starts as one agent's memory. When a week goes by with every p
 
 ## Tokens: learning costs less
 
-Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory pays for itself: in the offline demo week 1 takes 13 calls (about 1,570 tokens per approved post) and week 2 takes 7 (about 870), a 45% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (56 to 26 in the demo).
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) week 1 takes 13 calls (about 1,570 tokens per approved post) and week 2 takes 7 (about 870), a 45% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (56 to 26 in the demo).
 
 ## Decision traces in Meko
 
