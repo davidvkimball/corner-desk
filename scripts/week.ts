@@ -34,6 +34,7 @@ if (command === 'plan') {
     if (p.error) console.log(`Stopped early: ${p.error}`);
   }
   console.log(`\nReviewer rejections: ${report.rejections}`);
+  if (report.tokens) console.log(`Model tokens: ${report.tokens.input} in, ${report.tokens.output} out, ${report.tokens.calls} calls`);
   for (const l of report.lessonsSaved) console.log(`New shared lesson: ${l}`);
   if (report.conversations) console.log(`Decision traces: one Meko conversation per agent (open \`meko ui\`, Conversations).`);
   if (report.traceError) console.log(`Decision trace not recorded: ${report.traceError}`);

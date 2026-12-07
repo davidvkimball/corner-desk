@@ -45,6 +45,10 @@ Settings: `MEKO_URL` (default `http://127.0.0.1:7777`), `MEKO_DATAPACK` (default
 
 The owner's menu (`menu` in the business file, Markdown with prices) goes into the datapack's knowledge base as `menu.md`. The writer and the reviewer search it next to the shared memories: the writer quotes a price only as the menu gives it, and the reviewer checks every price against it. Meko local reads knowledge files from disk (`knowledgebase_upload_file`), so Corner Desk writes the menu to `.corner-desk/knowledge/menu.md` first; this needs `MEKO_TOKEN` and a Meko on the same computer. If the upload fails, the team carries on with the facts alone.
 
+## Tokens: learning costs less
+
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory pays for itself: in the offline demo week 1 takes 13 calls (about 1,450 tokens per approved post) and week 2 takes 7 (about 810), a 44% drop. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows.
+
 ## Decision traces in Meko
 
 Each week every agent gets its own Meko conversation ("Alder Street Bakery, week 2: fill the Saturday rush (writer)"), and each decision is a turn in it: the prompt, the reply, and a line of reasoning such as "Read 7 memories from Meko first: 4 from the owner, 3 from the reviewer" or "Rejected: ... Saved a lesson for every writer: ...". The agent's searches and saved lessons carry the same conversation id, so in `meko ui` each turn shows the searches behind it (Meko's decision trace) and the lessons it produced. Conversations are created through Meko's MCP endpoint (`/mcp`, `conversation_create` and `conversation_add_message`), since REST has no route for them. At the end of each week the approved posts and new lessons are kept as a Markdown artifact (`week-N-posts.md`, `artifact_put`) on the planner's conversation. If recording a trace fails, the week still runs and the failure is reported.
@@ -53,7 +57,7 @@ Each week every agent gets its own Meko conversation ("Alder Street Bakery, week
 
 - `src/meko.ts`: `HttpMeko`, a small client for Meko local's REST API (`/api/v1/datapacks`, `/datapacks/:id/memories`, `/datapacks/:id/search` with `force_source: "memory"`, Bearer token) plus two MCP tool calls for conversations, and `MemoryMeko`, an in-memory stand-in with the same interface.
 - `src/team.ts`: the three agents and the weekly loop. Each agent's memories are attributed with Meko's `agent_id`, so Meko knows who taught what.
-- `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`.
+- `src/llm.ts`: one Claude call per step through `@anthropic-ai/sdk`, and a meter that counts each week's tokens.
 - `src/server.ts` and `public/index.html`: the dashboard (node:http, one page, no framework).
 - `src/offline.ts`: a scripted model for the demo and tests. It writes like a careless new hire and only stops when a lesson in memory tells it to, so any learning in the demo has to come through the store.
 

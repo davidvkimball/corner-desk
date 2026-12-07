@@ -4,7 +4,7 @@
 // reviewer teaches once (for example "never promise free delivery") reaches the
 // writer next week without anyone wiring it through.
 import type { ContextStore, MemoryHit, Turn } from './meko.ts';
-import { type LLM, parseJson } from './llm.ts';
+import { type LLM, type TokenCount, metered, parseJson } from './llm.ts';
 
 export interface Business {
   name: string;
@@ -57,6 +57,8 @@ export interface WeekReport {
   artifact?: string;
   /** Set when recording the decision trace failed; the week itself still ran. */
   traceError?: string;
+  /** Model tokens the week used (planning, every draft and every review). */
+  tokens?: TokenCount;
 }
 
 type Agent = 'planner' | 'writer' | 'reviewer';
@@ -149,7 +151,9 @@ export async function review(llm: LLM, meko: ContextStore, business: Business, p
 }
 
 /** One week: plan, then write and review each post until it passes, saving lessons as they come. */
-export async function runWeek(llm: LLM, meko: ContextStore, business: Business, goal: string, week: number, count = 3): Promise<WeekReport> {
+export async function runWeek(model: LLM, meko: ContextStore, business: Business, goal: string, week: number, count = 3): Promise<WeekReport> {
+  // Every model call is counted: fewer redrafts as the team learns means fewer tokens per post.
+  const { llm, count: tokens } = metered(model);
   // One Meko conversation per agent this week. Each decision becomes a turn, recorded after the
   // memories it saved, so Meko's decision trace shows what the agent searched before deciding.
   let traceError: string | undefined;
@@ -239,7 +243,7 @@ export async function runWeek(llm: LLM, meko: ContextStore, business: Business, 
       artifact = await meko.artifact!({ filename: `week-${week}-posts.md`, content: md, contentType: 'text/markdown' }, AGENTS.planner, conv.planner!);
     });
   }
-  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}) };
+  return { week, goal, posts: results, rejections, lessonsSaved, ...(Object.keys(conv).length ? { conversations: conv } : {}), ...(artifact ? { artifact } : {}), ...(traceError ? { traceError } : {}), tokens };
 }
 
 /** Read a planner reply strictly: only posts with a topic count. */

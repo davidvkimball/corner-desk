@@ -18,6 +18,6 @@ await post('/api/week', { goal: 'fill the Saturday rush' });
 await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments, no new customers' });
 await post('/api/week', { goal: 'fill the Saturday rush' });
 const profile = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'cd-shot-'));
-const code = await new Promise((r) => spawn('firefox', ['--headless', '--no-remote', '--profile', profile, '--window-size=1280,1400', '--screenshot', out, base + '/'], { stdio: 'ignore' }).on('exit', r));
+const code = await new Promise((r) => spawn('firefox', ['--headless', '--no-remote', '--profile', profile, '--window-size=1280,1600', '--screenshot', out, base + '/'], { stdio: 'ignore' }).on('exit', r));
 app.close();
 console.log(code === 0 ? `Saved ${out}` : `firefox exited ${code}`);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpMeko, MemoryMeko } from '../src/meko.ts';
-import { parseJson } from '../src/llm.ts';
+import { metered, parseJson, type LLM } from '../src/llm.ts';
 import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
 import { AGENTS, recordResult, runWeek, teachBusiness } from '../src/team.ts';
 
@@ -279,4 +279,31 @@ test('a rephrased lesson already in Meko is not saved again', async () => {
   await meko.add('Lesson for writers: never offer or mention delivery, because Alder Street Bakery is pickup only.', AGENTS.reviewer);
   const w = await runWeek(new ScriptedLLM(), meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
   assert.ok(!w.lessonsSaved.some((l) => /deliver/i.test(l)));
+});
+
+test('a week counts its model tokens, and they fall as the team learns', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  const w1 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  assert.ok(w1.tokens && w2.tokens);
+  assert.equal(w1.tokens.calls + w2.tokens.calls, llm.calls);
+  assert.ok(w1.tokens.estimated, 'the scripted model reports no usage, so counts are estimates');
+  assert.ok(w2.tokens.input + w2.tokens.output < w1.tokens.input + w1.tokens.output);
+});
+
+test('metered uses the token counts the model reports when it has them', async () => {
+  const real: LLM = {
+    usage: { input: 100, output: 10 },
+    async complete() {
+      this.usage!.input += 50;
+      this.usage!.output += 7;
+      return 'ok';
+    },
+  };
+  const { llm, count } = metered(real);
+  await llm.complete({ system: 's', prompt: 'p' });
+  await llm.complete({ system: 's', prompt: 'p' });
+  assert.deepEqual(count, { input: 100, output: 14, calls: 2, estimated: false });
 });
