@@ -26,6 +26,11 @@ test('dashboard API: run a week, record a result, run again', async () => {
     const r = await (await post('/api/result', { topic: 'giveaway', outcome: 'flopped: 3 comments' })).json();
     assert.deepEqual(r.results, [{ topic: 'giveaway', outcome: 'flopped: 3 comments' }]);
 
+    assert.equal((await post('/api/customer', { text: '  ' })).status, 400);
+    const c = await (await post('/api/customer', { text: 'The cardamom buns were sold out at 11.' })).json();
+    assert.deepEqual(c.customers, ['The cardamom buns were sold out at 11.']);
+    assert.ok(meko.memories.some((m) => m.agentId === 'customer'));
+
     const s2 = await (await post('/api/week', { goal: 'fill the Saturday rush' })).json();
     assert.equal(s2.weeks[1].rejections, 0);
     assert.ok(!s2.weeks[1].posts.some((p: { plan: { topic: string } }) => p.plan.topic === 'giveaway'));

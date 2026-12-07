@@ -70,7 +70,10 @@ export class ScriptedLLM implements LLM {
         flopped
           ? { channel: 'Email', topic: 'sourdough preorders', angle: 'reserve tomorrow\'s loaf tonight' }
           : { channel: 'Facebook', topic: 'giveaway', angle: 'tag a friend to win a dozen buns' },
-        { channel: 'Google Business', topic: 'weekday hours', angle: 'early coffee before work' },
+        // A customer who missed the buns: tell everyone when they sell out (a fact the owner taught).
+        /Customer said:[^\n]*sold out/i.test(memory)
+          ? { channel: 'Facebook', topic: 'cardamom buns sell out early', angle: 'customers keep missing them: come before 10 on Saturday' }
+          : { channel: 'Google Business', topic: 'weekday hours', angle: 'early coffee before work' },
       ];
       return JSON.stringify({ posts });
     }
@@ -87,6 +90,8 @@ export class ScriptedLLM implements LLM {
         const warned = (/Lesson for writers/i.test(memory) && memory.split('\n').some((l) => /Lesson for writers/i.test(l) && t.lessonKey.test(l))) || sent.includes(t.phrase);
         if (!warned) lines.push(t.phrase);
       }
+      // A customer's words that match this post get a direct answer.
+      if (memory.split('\n').some((l) => /Customer said:/i.test(l) && /sold out/i.test(l)) && /sell out/i.test(topic)) lines.push('You told us the buns were gone when you came by. They sell out by 10 AM on Saturdays, so come early.');
       lines.push('Come say hi at the counter.');
       return lines.join(' ');
     }

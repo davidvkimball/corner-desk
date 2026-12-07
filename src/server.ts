@@ -7,17 +7,18 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import type { ContextStore } from './meko.ts';
 import type { LLM } from './llm.ts';
-import { AGENTS, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
+import { AGENTS, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost, type WeekReport } from './team.ts';
 
 export interface TeamState {
   business: Business;
   weeks: WeekReport[];
   results: { topic: string; outcome: string }[];
+  customers: string[];
   lessons: { text: string; agent: string; collective?: boolean }[];
 }
 
 export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string; weeksBefore?: number; onWeek?: (report: WeekReport) => void }): Server {
-  const state: TeamState = { business: deps.business, weeks: [], results: [], lessons: [] };
+  const state: TeamState = { business: deps.business, weeks: [], results: [], customers: [], lessons: [] };
   const page = deps.page ?? readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   let busy = false;
   let taught = false;
@@ -72,6 +73,12 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         if (!post || !outcome?.trim()) return json(res, 400, { error: 'Pick a post from the latest week and say how it did.' });
         await recordResult(deps.meko, post, outcome.trim());
         state.results.push({ topic: post.topic, outcome: outcome.trim() });
+        json(res, 200, state);
+      } else if (req.method === 'POST' && url.pathname === '/api/customer') {
+        const { text } = (await body(req)) as { text?: string };
+        if (!text?.trim()) return json(res, 400, { error: 'Paste what the customer said.' });
+        await recordCustomer(deps.meko, text);
+        state.customers.push(text.trim().replace(/\s+/g, ' ').slice(0, 500));
         json(res, 200, state);
       } else {
         json(res, 404, { error: 'Not found' });

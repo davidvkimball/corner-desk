@@ -69,7 +69,7 @@ export interface WeekReport {
 
 type Agent = 'planner' | 'writer' | 'reviewer';
 
-export const AGENTS = { owner: 'owner', planner: 'planner', writer: 'writer', reviewer: 'reviewer' } as const;
+export const AGENTS = { owner: 'owner', customer: 'customer', planner: 'planner', writer: 'writer', reviewer: 'reviewer' } as const;
 const MAX_DRAFTS = 3;
 
 const bullets = (hits: MemoryHit[]) => (hits.length ? hits.map((h) => `- (${h.agentId}${h.collective ? ', collective memory' : ''}) ${h.memory.replace(/\s*\n\s*/g, ' / ')}`).join('\n') : '- (nothing yet)');
@@ -98,6 +98,17 @@ export async function teachBusiness(meko: ContextStore, business: Business): Pro
   return added;
 }
 
+/**
+ * What customers are saying (a review, a DM, a comment at the counter), pasted by the owner.
+ * Saved to Meko as the customer's own memory, so the planner plans around it and the writer
+ * answers it, and Meko's UI shows it came from a customer.
+ */
+export async function recordCustomer(meko: ContextStore, text: string): Promise<void> {
+  const t = text.trim().replace(/\s+/g, ' ').slice(0, 500);
+  if (!t) throw new Error('Paste what the customer said.');
+  await meko.add(`Customer said: ${t}`, AGENTS.customer);
+}
+
 /** The owner reports how a post did; the planner reads these next week. */
 export async function recordResult(meko: ContextStore, post: PlannedPost, outcome: string): Promise<void> {
   await meko.add(`Result: ${post.channel} post about ${post.topic} (${post.angle}): ${outcome}`, AGENTS.owner);
@@ -107,6 +118,8 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
   const context = dedupe([
     ...(await meko.search(`Result: what worked and what flopped, ${goal}`, AGENTS.planner, 6, conv)),
     ...(await meko.search(`${business.name} customers audience ${goal}`, AGENTS.planner, 6, conv)),
+    // What customers asked for or complained about, in their words.
+    ...(await meko.search(`Customer said: asked wished complained ${goal}`, AGENTS.planner, 4, conv)),
   ]);
   // The planner's own past plans, from Meko's conversation search (best effort: Meko may still be indexing them).
   let past: MemoryHit[] = [];
@@ -120,7 +133,7 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
     }
   }
   const ask = {
-    system: `You plan social posts for ${business.name}, ${business.what}. Use the team's shared memory: repeat what worked, drop what flopped. Reply with JSON only.`,
+    system: `You plan social posts for ${business.name}, ${business.what}. Use the team's shared memory: repeat what worked, drop what flopped, and answer what customers said. Reply with JSON only.`,
     prompt: `Goal this week: ${goal}\n\nShared memory:\n${bullets(context)}${past.length ? `\n\nYour past plans (from Meko conversations; vary topics unless one worked):\n${past.map((p) => `- ${p.memory}`).join('\n')}` : ''}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
   };
   let posts: PlannedPost[] = [];
@@ -140,6 +153,7 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
 export async function write(llm: LLM, meko: ContextStore, business: Business, post: PlannedPost, problems: string[] = [], conv?: string): Promise<{ draft: string; context: MemoryHit[]; turn: Turn }> {
   const context = dedupe([
     ...(await meko.search(`${post.topic} ${post.angle}`, AGENTS.writer, 5, conv)),
+    ...(await meko.search(`Customer said: ${post.topic} ${post.angle}`, AGENTS.writer, 3, conv)),
     ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 6, conv)),
     ...(await kb(meko, `${post.topic} price menu`, AGENTS.writer, 2, conv)),
     // Proven lessons live in collective memory (the knowledge base) once promoted.

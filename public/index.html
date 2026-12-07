@@ -77,12 +77,19 @@
         <input name="outcome" placeholder="for example: flopped, 3 comments" aria-label="How it did" />
         <button type="submit">save to Meko</button>
       </form>
+      <h2>what are customers saying?</h2>
+      <form id="customer">
+        <input name="text" placeholder="paste a review, a DM, or what you heard at the counter" aria-label="What a customer said" />
+        <button type="submit">save to Meko</button>
+      </form>
     </section>
     <section>
       <h2>shared lessons</h2>
       <ul id="lessons"><li class="empty">Lessons the reviewer saves to Meko show here.</li></ul>
       <h2>results</h2>
       <ul id="results"><li class="empty">Results you record show here. The planner reads them.</li></ul>
+      <h2>customers said</h2>
+      <ul id="customers"><li class="empty">Customer words you paste show here. The planner and writer read them.</li></ul>
     </section>
   </div>
 </main>
@@ -128,6 +135,7 @@
       $('result').topic.innerHTML = last.posts.map((p, i) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
     }
     if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}${l.collective ? ' &middot; promoted to collective memory' : ''}</span>${esc(l.text)}</li>`).join('');
+    if (s.customers && s.customers.length) $('customers').innerHTML = s.customers.map((t) => `<li><span class="who">customer</span>${esc(t)}</li>`).join('');
     if (s.results.length) $('results').innerHTML = s.results.map((r) => `<li><span class="who">owner</span>${esc(r.topic)}: ${esc(r.outcome)}</li>`).join('');
   }
 
@@ -160,6 +168,17 @@
       render(await call('/api/result', { topic: $('result').topic.value, outcome: $('result').outcome.value }));
       $('result').outcome.value = '';
       $('status').textContent = 'Saved to Meko. The planner reads it next week.';
+    } catch (err) {
+      $('status').textContent = err.message;
+    }
+  });
+
+  $('customer').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      render(await call('/api/customer', { text: $('customer').text.value }));
+      $('customer').text.value = '';
+      $('status').textContent = 'Saved to Meko as the customer. The planner and writer read it next week.';
     } catch (err) {
       $('status').textContent = err.message;
     }

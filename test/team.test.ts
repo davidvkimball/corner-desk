@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { HttpMeko, MemoryMeko } from '../src/meko.ts';
 import { metered, parseJson, type LLM } from '../src/llm.ts';
 import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
-import { AGENTS, recordResult, runWeek, teachBusiness } from '../src/team.ts';
+import { AGENTS, recordCustomer, recordResult, runWeek, teachBusiness } from '../src/team.ts';
 
 test('lessons the reviewer saves reach the writer the next week, through Meko only', async () => {
   const meko = new MemoryMeko();
@@ -34,6 +34,23 @@ test('a result the owner records changes next week\'s plan', async () => {
   await recordResult(meko, giveaway.plan, 'flopped: 3 comments, no new customers');
   const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
   assert.ok(!w2.posts.some((p) => p.plan.topic === 'giveaway'));
+});
+
+test('what a customer said reaches the plan and the post, through Meko only', async () => {
+  const meko = new MemoryMeko();
+  const llm = new ScriptedLLM();
+  await teachBusiness(meko, SAMPLE_BUSINESS);
+  await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 1);
+  await assert.rejects(recordCustomer(meko, '   '), /Paste what the customer said/);
+  await recordCustomer(meko, 'Came by at 11 on Saturday and the cardamom buns were sold out again.');
+  assert.equal(meko.memories.find((m) => m.memory.startsWith('Customer said:'))!.agentId, AGENTS.customer);
+  const w2 = await runWeek(llm, meko, SAMPLE_BUSINESS, 'fill the Saturday rush', 2);
+  const answer = w2.posts.find((p) => /sell out/.test(p.plan.topic))!;
+  assert.ok(answer, 'the planner answered the customer');
+  assert.ok(w2.planContext!.some((h) => h.agentId === AGENTS.customer), 'the planner read it from Meko');
+  assert.ok(answer.context.some((h) => h.agentId === AGENTS.customer), 'so did the writer');
+  assert.match(answer.draft, /sell out by 10 AM on Saturdays/);
+  assert.equal(w2.rejections, 0);
 });
 
 test('teaching the business twice does not duplicate facts', async () => {

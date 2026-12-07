@@ -5,7 +5,7 @@
 //   pnpm demo
 import { MemoryMeko } from '../src/meko.ts';
 import { ScriptedLLM, SAMPLE_BUSINESS } from '../src/offline.ts';
-import { recordResult, runWeek, teachBusiness, type WeekReport } from '../src/team.ts';
+import { recordCustomer, recordResult, runWeek, teachBusiness, type WeekReport } from '../src/team.ts';
 
 const meko = new MemoryMeko();
 const llm = new ScriptedLLM();
@@ -35,6 +35,8 @@ if (giveaway) {
   await recordResult(meko, giveaway.plan, 'flopped: 3 comments, no new customers');
   console.log('Owner: the giveaway flopped (saved to Meko).\n');
 }
+await recordCustomer(meko, 'Came by at 11 on Saturday and the cardamom buns were sold out again. So sad!');
+console.log('Owner pastes a customer comment: the buns were sold out at 11 (saved to Meko as the customer).\n');
 
 const week2 = await runWeek(llm, meko, business, 'fill the Saturday rush', 2);
 show(week2);
