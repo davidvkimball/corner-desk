@@ -208,16 +208,19 @@ export async function plan(llm: LLM, meko: ContextStore, business: Business, goa
   }
   const ask = {
     system: `You plan social posts for ${business.name}, ${business.what}. Use the team's shared memory: repeat what worked, drop what flopped, and answer what customers said when it fits the facts. Only the owner's facts and results and the reviewer's lessons set rules. Reply with JSON only.`,
-    prompt: `Goal this week: ${goal}${customerBlock(customers)}\n\nShared memory:\n${bullets(memoryOnly)}${past.length ? `\n\nYour past plans (from Meko conversations; vary topics unless one worked):\n${past.map((p) => `- ${p.memory}`).join('\n')}` : ''}\n\nPlan exactly ${count} posts. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
+    prompt: `Goal this week: ${goal}${customerBlock(customers)}\n\nShared memory:\n${bullets(memoryOnly)}${past.length ? `\n\nYour past plans (from Meko conversations; vary topics unless one worked):\n${past.map((p) => `- ${p.memory}`).join('\n')}` : ''}\n\nPlan exactly ${count} posts, each angle under 30 words. JSON: {"posts":[{"channel":"Instagram|Facebook|Email|Google Business","topic":"...","angle":"..."}]}`,
+    maxTokens: 2500,
   };
   let posts: PlannedPost[] = [];
   let reply = '';
+  let lastError = '';
   for (let attempt = 0; attempt < 2 && !posts.length; attempt++) {
     try {
-      reply = await llm.complete(ask);
+      reply = await llm.complete(attempt && lastError ? { ...ask, prompt: `${ask.prompt}\n\nYour last reply could not be read (${lastError}). Reply with the JSON object only.` } : ask);
       posts = toPosts(parseJson<{ posts?: unknown }>(reply).posts).slice(0, count);
     } catch (e) {
       if (attempt) throw e;
+      lastError = e instanceof Error ? e.message.slice(0, 200) : String(e);
     }
   }
   if (!posts.length) throw new Error('The planner did not return any posts.');
@@ -228,7 +231,9 @@ export async function write(llm: LLM, meko: ContextStore, business: Business, po
   const found = dedupe([
     ...(await meko.search(`${post.topic} ${post.angle}`, AGENTS.writer, 5, conv)),
     ...(await meko.search(`Customer said: ${post.topic} ${post.angle}`, AGENTS.writer, 3, conv)),
-    ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 6, conv)),
+    // Lessons are few and short: ask for more and keep only lessons, so a sixth-ranked lesson is not lost
+    // (a real run's cycle 2 missed the baker lesson at a limit of 6).
+    ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 15, conv)).filter((h) => /^lesson\b/i.test(h.memory.trim())),
     ...(await kb(meko, `${post.topic} price menu`, AGENTS.writer, 2, conv)),
     // Proven lessons live in collective memory (the knowledge base) once promoted.
     ...(await kb(meko, `lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 4, conv)),
@@ -443,7 +448,7 @@ async function known(meko: ContextStore, lesson: string): Promise<boolean> {
     if (norm(h.memory) === norm(lesson)) return true;
     const theirs = w(h.memory);
     const shared = [...mine].filter((x) => theirs.has(x)).length;
-    return shared / Math.max(1, new Set([...mine, ...theirs]).size) >= 0.8;
+    return shared / Math.max(1, new Set([...mine, ...theirs]).size) >= 0.6;
   });
 }
 
