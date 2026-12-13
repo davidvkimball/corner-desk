@@ -2,140 +2,223 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>corner desk</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 fill=%27%23f09609%27/%3E%3Ctext x=%278%27 y=%2754%27 font-family=%27Segoe UI,sans-serif%27 font-size=%2730%27 font-weight=%27600%27 fill=%27%23111%27%3Ecd%3C/text%3E%3C/svg%3E" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Corner Desk</title>
+<meta name="theme-color" content="#cfd4d8" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23cfd4d8%27/%3E%3Crect y=%274%27 width=%2732%27 height=%275%27 fill=%27%2378828a%27/%3E%3Cpath d=%27M9 9h14v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z%27 fill=%27%23fdfdfb%27/%3E%3Crect x=%2712%27 y=%2713%27 width=%278%27 height=%272%27 fill=%27%23d0302c%27/%3E%3C/svg%3E" />
+<link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin />
 <style>
-  :root { --bg: #111; --fg: #fff; --dim: #a0a0a0; --line: #2c2c2c; --accent: #f09609; --ok: #8cbf26; --bad: #e51400; color-scheme: dark; }
+  /* Corner Desk. Signature: the bakery's ticket rail. Every campaign cycle is a ticket clipped to
+     the rail, every post the team writes is a thermal ticket on the pass, stamped by the reviewer. */
+  @font-face { font-family: "Bricolage Grotesque"; src: url(/fonts/bricolage.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url(/fonts/plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url(/fonts/plex-mono-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+  :root {
+    /* stainless counter, steel rail, thermal paper, stamp inks */
+    --steel: #cfd4d8; --steel-2: #c1c7cc; --rail: #78828a; --rail-hi: #a3acb3; --rail-lo: #4f575d;
+    --paper: #fdfdfb; --ink: #262a31; --ink-2: #5d636c; --rule: #b9bdc4;
+    --red: #d0302c; --blue: #2754b5; --amber: #a86400;
+    --head: "Bricolage Grotesque", "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    /* 1.25 ratio */
+    --t-1: 0.8rem; --t0: 1rem; --t1: 1.25rem; --t2: 1.563rem; --t3: 1.953rem; --t4: 2.441rem; --t5: 3.052rem;
+    --gutter: max(16px, env(safe-area-inset-left));
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    color-scheme: light;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font-family: 'Segoe UI', 'Selawik', 'Open Sans', 'Noto Sans', system-ui, sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 64px; }
-  .app { font-size: 14px; font-weight: 600; letter-spacing: 0.06em; margin: 0; }
-  h1 { font-size: 56px; font-weight: 300; margin: 0 0 4px; letter-spacing: -0.02em; }
-  .sub { color: var(--dim); margin: 0 0 24px; font-size: 17px; }
-  h2 { font-size: 30px; font-weight: 300; margin: 32px 0 10px; }
-  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; }
-  @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-  form { display: flex; gap: 8px; flex-wrap: wrap; }
-  input, select { font: inherit; font-size: 16px; padding: 10px 12px; background: #000; color: var(--fg); border: 2px solid #555; min-width: 0; }
-  input:focus, select:focus { outline: none; border-color: var(--accent); }
-  input[name=goal] { flex: 1 1 280px; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--steel); color: var(--ink); font: 400 var(--t0)/1.5 var(--head); }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px var(--gutter) 64px; }
+  h1, h2, p { margin: 0; }
+  .ic { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.2em; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .app { font: 600 var(--t-1)/1 var(--mono); color: var(--ink-2); display: flex; gap: 8px; align-items: center; }
+  h1 { font: 800 clamp(var(--t3), 6vw, var(--t5))/1 var(--head); letter-spacing: -0.02em; margin: 10px 0 20px; }
+  h2 { font: 700 var(--t2)/1.1 var(--head); letter-spacing: -0.01em; margin: 40px 0 14px; }
+
+  form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  input, select, textarea { font: 500 var(--t0)/1.3 var(--head); color: var(--ink); min-width: 0; border-radius: 0; }
+  input, select { min-height: 48px; padding: 10px 12px; background: var(--paper); border: 2px solid var(--rail-hi); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); }
+  #run input[name=goal] { flex: 1 1 280px; font-size: var(--t1); background: transparent; border: 0; border-bottom: 3px solid var(--ink); padding: 8px 0; }
   select { max-width: 100%; }
   select:empty { display: none; }
-  #result input, #customer input { flex: 1 1 240px; }
-  button { font: inherit; font-size: 16px; padding: 10px 18px; background: var(--accent); color: #000; border: 0; cursor: pointer; }
-  button:disabled { background: #555; color: #999; cursor: default; }
-  .tiles { display: flex; gap: 8px; flex-wrap: wrap; }
-  .tile { width: 132px; min-height: 132px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; background: #1f1f1f; }
-  .tile.hot { background: var(--bad); }
-  .tile.cool { background: var(--ok); color: #000; }
-  .tile .n { font-size: 48px; font-weight: 300; line-height: 1; }
-  .tile .l { font-size: 13px; }
-  .tile.tok { width: 200px; }
-  .tile.tok .n { font-size: 40px; }
-  .post { border-top: 1px solid var(--line); padding: 14px 0; }
-  .post .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-  .chan { font-size: 13px; padding: 2px 8px; background: #2a2a2a; }
-  .topic { font-size: 20px; font-weight: 300; overflow-wrap: anywhere; }
-  .drafts { font-size: 13px; color: var(--dim); }
-  .drafts.first { color: var(--ok); }
-  .text { margin: 8px 0 0; line-height: 1.45; white-space: pre-wrap; }
-  .warn { color: var(--bad); font-size: 14px; margin: 6px 0 0; }
+  #result input, #customer input { flex: 1 1 220px; }
+  button { font: 700 var(--t0)/1 var(--head); min-height: 48px; padding: 0 20px; background: var(--ink); color: var(--paper); border: 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; transition: background-color 150ms var(--ease); }
+  button:hover { background: #3c424b; }
+  button:active { background: #14171b; }
+  button:disabled { background: var(--rail-hi); color: #e9ecee; cursor: default; }
+  #run-btn { background: var(--red); }
+  #run-btn:hover { background: #b2241f; }
+  #run-btn:disabled { background: var(--rail-hi); }
+  .status { color: var(--ink-2); min-height: 1.5em; margin: 10px 0 0; }
+
+  /* the rail and its cycle tickets */
+  .rail { position: relative; margin-top: 14px; padding-top: 18px; }
+  .rail::before { content: ""; position: absolute; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); top: 0; height: 22px; background: var(--rail); box-shadow: inset 0 3px 0 var(--rail-hi), inset 0 -4px 0 var(--rail-lo); z-index: 2; }
+  .cycles { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; min-height: 40px; }
+  .cycles .empty { padding-top: 14px; }
+  .hang { filter: drop-shadow(0 2px 2px rgb(38 42 49 / 0.18)); }
+  .ticket { background: var(--paper); font: 400 var(--t-1)/1.45 var(--mono); color: var(--ink); padding: 16px 16px 22px; }
+  /* torn bottom edge, the way a ticket comes off the printer */
+  .torn { -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat; }
+  .torn2 { -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x; padding-top: 22px; }
+  .cycles > .hang { flex: none; width: 168px; }
+  .cycle { padding-top: 14px; }
+  .cycle .no { font: 600 var(--t3)/1 var(--mono); }
+  .cycle .goal { display: block; margin: 4px 0 8px; min-height: 2.9em; overflow-wrap: anywhere; }
+  .cycle dl { margin: 0; border-top: 1px dashed var(--rule); padding-top: 6px; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
+  .cycle dt { color: var(--ink-2); }
+  .cycle dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cycle dd.bad { color: var(--red); }
+  .fresh { animation: drop 420ms var(--ease) both; }
+  @keyframes drop { from { transform: translateY(-110%); } to { transform: none; } }
+
+  /* the pass: this cycle's posts */
+  .meko { color: var(--ink-2); margin: 0 0 10px; }
+  .meko a { color: var(--blue); margin-right: 14px; }
+  .pass { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; align-items: start; }
+  .post { position: relative; font-size: 0.9375rem; }
+  .post .chan { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .post .topic { display: block; font: 600 var(--t1)/1.25 var(--mono); margin: 4px 0 10px; overflow-wrap: anywhere; padding-right: 96px; }
+  .post .text { margin: 0; padding: 10px 0; border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule); white-space: pre-wrap; font-size: var(--t0); line-height: 1.5; }
+  .stamp { position: absolute; top: 18px; right: 14px; transform: rotate(-7deg); border: 2.5px solid currentColor; padding: 3px 7px; font: 600 var(--t-1)/1.15 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; text-align: center; max-width: 92px; mix-blend-mode: multiply; opacity: 0.9; }
+  .stamp.ok { color: var(--blue); }
+  .stamp.back { color: var(--red); }
+  .stamp.mine { color: var(--amber); }
+  .warn { color: var(--red); margin: 8px 0 0; }
+  details { margin: 8px 0 0; color: var(--ink-2); }
+  details summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "+"; font-weight: 600; width: 1ch; }
+  details[open] summary::before { content: "-"; }
+  details textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0; font: 400 var(--t0)/1.45 var(--mono); padding: 10px; background: #f4f5f2; border: 2px solid var(--rule); resize: vertical; }
+  details ul { margin: 4px 0 0; }
+  details li { padding: 5px 0; border-top: 1px dotted var(--rule); }
+  .who { font-weight: 600; text-transform: uppercase; color: var(--ink); margin-right: 8px; }
   ul { list-style: none; margin: 0; padding: 0; }
-  li { border-top: 1px solid var(--line); padding: 10px 0; line-height: 1.4; }
-  .who { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); display: block; }
-  .empty { color: var(--dim); }
-  .status { color: var(--dim); min-height: 1.4em; margin: 8px 0 0; }
-  details.edit { margin: 10px 0 0; font-size: 14px; color: var(--dim); }
-  details.edit summary { cursor: pointer; }
-  details.edit summary:focus-visible, details.edit textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  details.edit textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; margin: 8px 0; font: inherit; font-size: 15px; padding: 10px 12px; background: #000; color: var(--fg); border: 2px solid #555; resize: vertical; }
-  .drafts.owner { color: var(--accent); }
-  .meko { font-size: 14px; color: var(--dim); margin: 0 0 10px; }
-  .meko a { color: var(--accent); margin-right: 14px; }
-  .meko a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  details.read { margin: 8px 0 0; font-size: 14px; color: var(--dim); }
-  details.read summary { cursor: pointer; }
-  details.read summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  details.read li { padding: 6px 0; }
-  details.read .who { display: inline; margin-right: 8px; }
+
+  /* lessons roll and the counter */
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+  @media (max-width: 820px) { .lower { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+  .roll { font-size: 0.9375rem; }
+  .roll li { padding: 9px 0; border-top: 1px dashed var(--rule); }
+  .roll li:first-child { border-top: 0; }
+  .roll .who { display: block; margin: 0 0 2px; font-size: var(--t-1); }
+  .roll .who b { color: var(--blue); font-weight: 600; }
+  .counter li { padding: 10px 0; border-top: 1px solid var(--steel-2); }
+  .counter .who { font: 600 var(--t-1)/1 var(--mono); display: block; margin-bottom: 3px; color: var(--ink-2); }
+  .empty { color: var(--ink-2); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 520px) {
+    .cycles { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 8px; scrollbar-width: thin; }
+    .cycles > .hang { width: 156px; scroll-snap-align: start; }
+    .post .topic { padding-right: 84px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fresh { animation: fade 200ms linear both; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    button { transition: none; }
+  }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Lucide icons (ISC) -->
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+</svg>
 <main>
-  <p class="app">CORNER DESK</p>
-  <h1 id="biz">marketing desk</h1>
-  <p class="sub">Campaigns that know the customer: a planner, a writer and a reviewer share one memory in Meko. What customers say, what flopped and what the owner changed are learned once and shape every campaign cycle after.</p>
+  <p class="app"><svg class="ic"><use href="#i-receipt"/></svg>Corner Desk</p>
+  <h1 id="biz">Marketing desk</h1>
 
   <form id="run">
     <input name="goal" value="fill the Saturday rush" aria-label="This campaign's goal" />
-    <button type="submit" id="run-btn">run a campaign cycle</button>
+    <button type="submit" id="run-btn"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg><span id="run-label">Fire a cycle</span></button>
   </form>
   <p class="status" id="status" aria-live="polite"></p>
 
-  <h2>reviewer rejections, by campaign cycle</h2>
-  <div class="tiles" id="weeks"><p class="empty">No campaign cycles yet. Run one.</p></div>
-  <h2>model tokens per approved post, by campaign cycle</h2>
-  <div class="tiles" id="tokens"><p class="empty">Fewer redrafts means fewer tokens. Shows after the first cycle.</p></div>
+  <section class="rail" aria-label="Campaign cycles">
+    <div class="cycles" id="weeks"><p class="empty">No cycles yet. Fire the first one.</p></div>
+  </section>
 
-  <div class="grid">
+  <section id="pass-section" hidden>
+    <h2 id="posts-title">On the pass</h2>
+    <p class="meko" id="meko-week" hidden></p>
+    <div id="plan-read"></div>
+    <div class="pass" id="posts"></div>
+  </section>
+
+  <div class="lower">
     <section>
-      <h2 id="posts-title">this cycle's posts</h2>
-      <p class="meko" id="meko-week" hidden></p>
-      <div id="plan-read"></div>
-      <div id="posts"><p class="empty">The posts the team writes show here.</p></div>
-      <h2>how did a post do?</h2>
+      <h2>Shared lessons</h2>
+      <p class="meko" id="meko-lessons" hidden></p>
+      <div class="hang"><div class="ticket torn2 roll"><ul id="lessons"><li class="empty">Lessons the reviewer saves to Meko print here.</li></ul></div></div>
+    </section>
+    <section class="counter">
+      <h2>How did a post do?</h2>
       <form id="result">
         <select name="topic" aria-label="Post"></select>
-        <input name="outcome" placeholder="for example: flopped, 3 comments" aria-label="How it did" />
-        <button type="submit">save to Meko</button>
+        <input name="outcome" placeholder="flopped, 3 comments" aria-label="How it did" />
+        <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save to Meko</button>
       </form>
-      <h2>what are customers saying?</h2>
+      <ul id="results"></ul>
+      <h2>What are customers saying?</h2>
       <form id="customer">
-        <input name="text" placeholder="paste a review, a DM, or what you heard at the counter" aria-label="What a customer said" />
-        <button type="submit">save to Meko</button>
+        <input name="text" placeholder="a review, a DM, a word at the counter" aria-label="What a customer said" />
+        <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save to Meko</button>
       </form>
-    </section>
-    <section>
-      <h2>shared lessons</h2>
-      <p class="meko" id="meko-lessons" hidden></p>
-      <ul id="lessons"><li class="empty">Lessons the reviewer saves to Meko show here.</li></ul>
-      <h2>results</h2>
-      <ul id="results"><li class="empty">Results you record show here. The planner reads them.</li></ul>
-      <h2>customers said</h2>
-      <ul id="customers"><li class="empty">Customer words you paste show here. The planner and writer read them.</li></ul>
+      <ul id="customers"></ul>
     </section>
   </div>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let shownWeeks = null;
 
-  // What the writer pulled from Meko before its first draft, and which agent taught it.
+  // What an agent pulled from Meko before its first draft, and which agent taught it.
   function readFirst(context, open, who = 'Writer') {
-    if (!context || !context.length) return `<details class="read"><summary>The ${who.toLowerCase()} found nothing in Meko yet.</summary></details>`;
+    if (!context || !context.length) return `<details><summary>The ${who.toLowerCase()} found nothing in Meko yet.</summary></details>`;
     const counts = {};
     for (const h of context) {
       const k = h.collective ? 'collective' : h.agentId;
       counts[k] = (counts[k] || 0) + 1;
     }
-    const label = { owner: 'from the owner', reviewer: 'from the reviewer', planner: 'from the planner', writer: 'from the writer', knowledge: 'from the menu (knowledge base)', collective: 'from collective memory', customer: 'from customers', 'past decision': 'past plans (Meko conversations)' };
-    const summary = Object.entries(counts).map(([a, n]) => `${n} ${label[a] || 'from ' + a}`).join(', ');
-    return `<details class="read"${open ? ' open' : ''}><summary>${who} read first: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}${h.collective ? ', collective' : ''}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
+    const label = { owner: 'owner', reviewer: 'reviewer', planner: 'planner', writer: 'writer', knowledge: 'menu', collective: 'collective', customer: 'customers', 'past decision': 'past plans' };
+    const summary = Object.entries(counts).map(([a, n]) => `${n} ${a === 'customer' && n === 1 ? 'customer' : label[a] || a}`).join(', ');
+    return `<details${open ? ' open' : ''}><summary>${who} read: ${esc(summary)}</summary><ul>${context.map((h) => `<li><span class="who">${esc(h.agentId)}${h.collective ? ', collective' : ''}</span>${esc(h.memory)}</li>`).join('')}</ul></details>`;
+  }
+
+  function stamp(p) {
+    if (p.editedByOwner) return '<span class="stamp mine">Your version</span>';
+    if (p.reviewed === false) return '<span class="stamp back">Not reviewed</span>';
+    if (p.drafts === 1 && !p.problems.length) return '<span class="stamp ok">Right first time</span>';
+    return `<span class="stamp back">${p.drafts} drafts</span>`;
   }
 
   function render(s) {
-    $('biz').textContent = s.business.name.toLowerCase();
+    $('biz').textContent = s.business.name;
+    $('run-label').textContent = `Fire cycle ${s.weeks.length ? s.weeks[s.weeks.length - 1].week + 1 : 1}`;
     if (s.weeks.length) {
-      $('weeks').innerHTML = s.weeks.map((w) => `<div class="tile ${w.rejections ? 'hot' : 'cool'}"><span class="n">${w.rejections}</span><span class="l">cycle ${w.week}<br>${esc(w.goal)}</span></div>`).join('');
-      $('tokens').innerHTML = s.weeks.map((w) => {
+      $('weeks').innerHTML = s.weeks.map((w, i) => {
         const t = w.tokens;
         const approved = w.posts.filter((p) => p.reviewed === true && !p.problems.length && !p.error).length;
         const per = t && approved ? Math.round((t.input + t.output) / approved) : null;
-        return `<div class="tile tok"><span class="n">${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</span><span class="l">cycle ${w.week}${t ? `<br>${t.calls} model calls${t.estimated ? ' (estimated)' : ''}` : ''}${w.context ? `<br>${w.context.searches} Meko searches` : ''}</span></div>`;
+        const fresh = shownWeeks !== null && i >= shownWeeks ? ' fresh' : '';
+        return `<div class="hang${fresh}"><div class="ticket torn cycle"><span class="no">#${w.week}</span><span class="goal">${esc(w.goal)}</span><dl>
+          <dt>sent back</dt><dd class="${w.rejections ? 'bad' : ''}">${w.rejections}</dd>
+          <dt>tokens/post</dt><dd>${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</dd>
+          ${t ? `<dt>model calls</dt><dd>${t.estimated ? '~' : ''}${t.calls}</dd>` : ''}
+          ${w.context ? `<dt>Meko reads</dt><dd>${w.context.searches}</dd>` : ''}</dl></div></div>`;
       }).join('');
+      shownWeeks = s.weeks.length;
       const last = s.weeks[s.weeks.length - 1];
-      $('posts-title').textContent = `cycle ${last.week}'s posts`;
+      $('pass-section').hidden = false;
+      $('posts-title').textContent = `Cycle ${last.week} on the pass`;
       // Links into Meko's own web UI: each agent's decision trace for the week, the posts artifact, the menu.
       const ui = s.mekoUi && /^https?:\/\//.test(s.mekoUi) ? s.mekoUi : '';
       const conv = last.conversations || {};
@@ -145,26 +228,28 @@
         `<a href="${esc(ui)}/knowledge" target="_blank">menu</a>`,
       ].filter(Boolean) : [];
       $('meko-week').hidden = !links.length;
-      $('meko-week').innerHTML = links.length ? `Open in Meko: ${links.join('')}` : '';
+      $('meko-week').innerHTML = links.length ? `In Meko: ${links.join('')}` : '';
       $('meko-lessons').hidden = !ui;
-      $('meko-lessons').innerHTML = ui ? `<a href="${esc(ui)}/memories" target="_blank">every memory, by agent, in Meko</a>` : '';
-      const trace = !ui && last.trace && last.trace.length ? `<details class="read"><summary>Decision trace, as recorded in Meko (one conversation per agent)</summary>${last.traceError ? `<p class="warn">Partly recorded: ${esc(last.traceError)}</p>` : ''}<ul>${last.trace.map((t) => t.reasoning.map((r) => `<li><span class="who">${esc(t.agent)}</span>${esc(r)}</li>`).join('')).join('')}</ul></details>` : '';
+      $('meko-lessons').innerHTML = ui ? `<a href="${esc(ui)}/memories" target="_blank">every memory, by agent</a>` : '';
+      const trace = !ui && last.trace && last.trace.length ? `<details><summary>Decision trace, as recorded in Meko</summary>${last.traceError ? `<p class="warn">Partly recorded: ${esc(last.traceError)}</p>` : ''}<ul>${last.trace.map((t) => t.reasoning.map((r) => `<li><span class="who">${esc(t.agent)}</span>${esc(r)}</li>`).join('')).join('')}</ul></details>` : '';
       $('plan-read').innerHTML = (last.planContext ? readFirst(last.planContext, false, 'Planner') : '') + trace;
       $('posts').innerHTML = last.posts.map((p, i) => `
-        <div class="post">
-          <div class="head"><span class="chan">${esc(p.plan.channel)}</span><span class="topic">${esc(p.plan.topic)}</span>
-          <span class="drafts ${p.editedByOwner ? 'owner' : p.drafts === 1 && !p.problems.length ? 'first' : ''}">${p.editedByOwner ? 'your version' : p.reviewed === false ? 'not reviewed' : p.drafts === 1 && !p.problems.length ? 'right first time' : `${p.drafts} drafts`}</span></div>
+        <div class="hang"><article class="ticket torn2 post">
+          <span class="chan">${esc(p.plan.channel)}</span>${stamp(p)}
+          <span class="topic">${esc(p.plan.topic)}</span>
           <p class="text">${esc(p.draft)}</p>
-          <details class="edit"><summary>edit before you post it</summary><textarea aria-label="Your version of the ${esc(p.plan.channel)} post">${esc(p.draft)}</textarea><button type="button" class="save-edit" data-index="${i}">save my version</button></details>
-          ${readFirst(p.context, i === 0)}
+          <details class="edit"><summary>Edit before you post it</summary><textarea aria-label="Your version of the ${esc(p.plan.channel)} post">${esc(p.draft)}</textarea><button type="button" class="save-edit" data-index="${i}">save my version</button></details>
+          ${readFirst(p.context, false)}
           ${p.error ? `<p class="warn">Stopped early: ${esc(p.error)}</p>` : ''}
           ${p.problems.length ? `<p class="warn">Reviewer still objects: ${esc(p.problems.join(' '))}</p>` : ''}
-        </div>`).join('');
-      $('result').topic.innerHTML = last.posts.map((p, i) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
+        </article></div>`).join('');
+      $('result').topic.innerHTML = last.posts.map((p) => `<option value="${esc(p.plan.topic)}">${esc(p.plan.channel)}: ${esc(p.plan.topic)}</option>`).join('');
+    } else {
+      shownWeeks = 0;
     }
-    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}${l.collective ? ' &middot; promoted to collective memory' : ''}</span>${esc(l.text)}</li>`).join('');
-    if (s.customers && s.customers.length) $('customers').innerHTML = s.customers.map((t) => `<li><span class="who">customer</span>${esc(t)}</li>`).join('');
-    if (s.results.length) $('results').innerHTML = s.results.map((r) => `<li><span class="who">owner</span>${esc(r.topic)}: ${esc(r.outcome)}</li>`).join('');
+    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}${l.collective ? ' <b>shared with all</b>' : ''}</span>${esc(l.text)}</li>`).join('');
+    $('customers').innerHTML = (s.customers || []).map((t) => `<li><span class="who">customer</span>${esc(t)}</li>`).join('');
+    $('results').innerHTML = s.results.map((r) => `<li><span class="who">${esc(r.topic)}</span>${esc(r.outcome)}</li>`).join('');
   }
 
   async function call(path, data) {
@@ -177,12 +262,12 @@
   $('run').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('run-btn').disabled = true;
-    $('status').textContent = 'The team is planning, writing and reviewing…';
+    $('status').textContent = 'Planning, writing and reviewing...';
     try {
       const s = await call('/api/week', { goal: $('run').goal.value });
       render(s);
       const w = s.weeks[s.weeks.length - 1];
-      $('status').textContent = `Campaign cycle ${w.week} done: ${w.rejections} rejection${w.rejections === 1 ? '' : 's'}, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.promoted && w.promoted.length ? ` ${w.promoted.length} proven lesson${w.promoted.length === 1 ? '' : 's'} promoted to collective memory.` : ''}${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
+      $('status').textContent = `Cycle ${w.week} done: ${w.rejections} sent back, ${w.lessonsSaved.length} new lesson${w.lessonsSaved.length === 1 ? '' : 's'} in Meko.${w.promoted && w.promoted.length ? ` ${w.promoted.length} shared with every agent.` : ''}${w.traceError ? ` Decision trace not recorded: ${w.traceError}` : ''}`;
     } catch (err) {
       $('status').textContent = err.message;
     } finally {
@@ -209,7 +294,7 @@
     try {
       const s = await call('/api/edit', { index: Number(btn.dataset.index), text: btn.parentElement.querySelector('textarea').value });
       render(s);
-      $('status').textContent = s.learned ? `Saved to Meko as your lesson: ${s.learned}` : s.learnError ? `Saved your version, but could not learn from it: ${s.learnError}` : 'Saved your version. Nothing in it the writers need to learn for next time.';
+      $('status').textContent = s.learned ? `Saved to Meko as your lesson: ${s.learned}` : s.learnError ? `Saved your version, but could not learn from it: ${s.learnError}` : 'Saved your version. Nothing in it the writers need to learn.';
     } catch (err) {
       $('status').textContent = err.message;
       btn.disabled = false;
@@ -221,7 +306,7 @@
     try {
       render(await call('/api/customer', { text: $('customer').text.value }));
       $('customer').text.value = '';
-      $('status').textContent = 'Saved to Meko as the customer. The planner and writer read it next cycle.';
+      $('status').textContent = 'Saved to Meko. The planner and writer read it next cycle.';
     } catch (err) {
       $('status').textContent = err.message;
     }

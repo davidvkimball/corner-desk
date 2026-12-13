@@ -44,6 +44,13 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         // The current state goes into the page, so it renders at once (escaped so it cannot close the script tag).
         const inline = JSON.stringify(state).replace(/</g, '\\u003c');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page.replace('/*STATE*/null', () => inline));
+      } else if (req.method === 'GET' && /^\/fonts\/[a-z0-9-]+\.woff2$/.test(url.pathname)) {
+        // The dashboard's two typefaces (Bricolage Grotesque and IBM Plex Mono, OFL), self-hosted.
+        try {
+          res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' }).end(readFileSync(new URL(`../public${url.pathname}`, import.meta.url)));
+        } catch {
+          res.writeHead(404).end();
+        }
       } else if (req.method === 'GET' && url.pathname === '/api/state') {
         json(res, 200, state);
       } else if (req.method === 'POST' && url.pathname === '/api/week') {

@@ -23,6 +23,8 @@
     "@anthropic-ai/sdk": "^1.15.0"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }

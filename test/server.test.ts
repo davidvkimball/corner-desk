@@ -13,7 +13,7 @@ test('dashboard API: run a week, record a result, run again', async () => {
   const post = (path: string, data: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   try {
     const page = await (await fetch(base + '/')).text();
-    assert.match(page, /CORNER DESK/);
+    assert.match(page, /Corner Desk/);
     assert.doesNotMatch(page, /—/, 'no em dashes in copy');
 
     const s1 = await (await post('/api/week', { goal: 'fill the Saturday rush' })).json();
