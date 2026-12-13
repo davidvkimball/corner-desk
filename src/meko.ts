@@ -203,6 +203,21 @@ export class HttpMeko implements ContextStore {
    * the document is written under .corner-desk/knowledge first. Needs MEKO_TOKEN and a Meko that
    * runs on this computer as the same user. Indexing runs in the background.
    */
+  /**
+   * Meko files every knowledge-base call under a conversation that conversation_create returned
+   * (knowledgebase_upload_file and knowledgebase_delete_document require conversation_id). The
+   * owner's uploads get one conversation per process, made on first use, so they show up in the
+   * owner's decision trace instead of pointing at a conversation that does not exist.
+   */
+  private ownerConversation?: Promise<string>;
+  private async ownerConversationId(): Promise<string> {
+    this.ownerConversation ??= this.conversation('owner', 'Owner: the menu in the knowledge base', 'corner-desk-owner').catch((e) => {
+      this.ownerConversation = undefined;
+      throw e;
+    });
+    return this.ownerConversation;
+  }
+
   async addKnowledge(file: { filename: string; content: string }): Promise<{ state?: string; message?: string }> {
     const { mkdirSync, writeFileSync } = await import('node:fs');
     const { join, resolve } = await import('node:path');
@@ -212,12 +227,13 @@ export class HttpMeko implements ContextStore {
     const path = join(dir, file.filename.replace(/[^\w.-]/g, '_'));
     writeFileSync(path, file.content);
     const datapack_id = await this.datapack();
+    const conversation_id = await this.ownerConversationId();
     // The reply is the file's status (wire.UploadedFile): state is usually "indexing", "failed" on a bad file.
-    const r = await this.tool<{ state?: string; message?: string }>('knowledgebase_upload_file', { path, conversation_id: 'corner-desk-owner', agent_id: 'owner', datapack_id });
+    const r = await this.tool<{ state?: string; message?: string }>('knowledgebase_upload_file', { path, conversation_id, agent_id: 'owner', datapack_id });
     if (r && typeof r === 'object' && r.state === 'failed') throw new Error(`Meko could not index ${file.filename}: ${r.message ?? 'failed'}`);
     // Only once the new copy is searchable, so the team is never left without a menu. While it is
     // still indexing, the next run (same bytes, already uploaded and completed) does the cleanup.
-    if (r && typeof r === 'object' && r.state === 'completed') await this.dropOlderCopies(datapack_id, path.slice(dir.length + 1), file.content);
+    if (r && typeof r === 'object' && r.state === 'completed') await this.dropOlderCopies(datapack_id, conversation_id, path.slice(dir.length + 1), file.content);
     return r && typeof r === 'object' ? { state: r.state, message: r.message } : {};
   }
 
@@ -228,7 +244,7 @@ export class HttpMeko implements ContextStore {
    * document_checksum; knowledgebase_delete_document removes one). Best effort: a file still
    * being indexed can't be deleted yet, and the next run tries again.
    */
-  private async dropOlderCopies(datapackId: string, filename: string, content: string): Promise<number> {
+  private async dropOlderCopies(datapackId: string, conversationId: string, filename: string, content: string): Promise<number> {
     const { createHash } = await import('node:crypto');
     const hash = createHash('sha256').update(content).digest('hex');
     let dropped = 0;
@@ -237,7 +253,7 @@ export class HttpMeko implements ContextStore {
       for (const doc of list?.items ?? []) {
         if (doc.filename !== filename || !doc.document_checksum || doc.document_checksum === hash) continue;
         try {
-          await this.tool('knowledgebase_delete_document', { document_id: doc.id, conversation_id: 'corner-desk-owner', datapack_id: datapackId });
+          await this.tool('knowledgebase_delete_document', { document_id: doc.id, conversation_id: conversationId, datapack_id: datapackId });
           dropped++;
         } catch (e) {
           console.warn(`Could not remove an older ${filename} from Meko (it may still be indexing; the next run retries): ${e instanceof Error ? e.message : String(e)}`);

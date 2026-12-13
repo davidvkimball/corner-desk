@@ -337,12 +337,14 @@ test('HttpMeko uploads knowledge from a local file and searches the knowledge ba
     if (url.endsWith('/api/v1/datapacks')) return rest([{ datapack_id: 'dp-1', datapack_name: 'Bakery' }]);
     if (url.includes('/knowledge-bases/documents')) return rest({ items: [], total: 0 });
     if (url.endsWith('/search')) return rest({ results: { memory: null, conversation: null, knowledge_base: [{ id: 'chunk-1', chunk_text: 'Cardamom bun: $4.50', distance: 0.2, match_type: 'hybrid' }] } });
-    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify({ datapack_id: 'dp-1', already_uploaded: false, state: 'indexing' }) }] } }) };
+    const out = body.params.name === 'conversation_create' ? { id: 'owner-conv' } : { datapack_id: 'dp-1', already_uploaded: false, state: 'indexing' };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(out) }] } }) };
   };
   const meko = new HttpMeko({ datapack: 'Bakery', fetch, knowledgeDir: dir });
   await meko.addKnowledge({ filename: 'menu.md', content: '# Menu\n\n## Pastries\n\n- Cardamom bun: $4.50\n' });
-  const up = calls.find((c) => c.url.endsWith('/mcp'))!;
+  const up = calls.find((c) => c.url.endsWith('/mcp') && c.body.params.name !== 'conversation_create')!;
   assert.equal(up.body.params.name, 'knowledgebase_upload_file');
+  assert.equal(up.body.params.arguments.conversation_id, 'owner-conv', 'the upload names a conversation Meko made');
   assert.equal(up.body.params.arguments.path, join(dir, 'menu.md'));
   assert.match(readFileSync(up.body.params.arguments.path, 'utf8'), /Cardamom bun/);
   const hits = await meko.knowledge('cardamom price', 'writer', 2, 'conv-1');
@@ -378,6 +380,7 @@ test('HttpMeko removes an older menu.md after the edited one is uploaded, and ke
     }
     tools.push({ name: body.params.name, args: body.params.arguments });
     const reply = (o: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(o) }] } }) });
+    if (body.params.name === 'conversation_create') return reply({ id: 'owner-conv' });
     if (body.params.name === 'knowledgebase_delete_document' && body.params.arguments.document_id === 'old-2') return reply({ error: 'document_indexing', detail: 'still indexing' });
     if (body.params.name === 'knowledgebase_delete_document') return reply({ document_id: body.params.arguments.document_id, chunks_deleted: 3 });
     return reply({ datapack_id: 'dp-1', already_uploaded: true, state: 'completed' });
@@ -392,7 +395,10 @@ test('HttpMeko removes an older menu.md after the edited one is uploaded, and ke
   } finally {
     console.warn = warn;
   }
-  assert.equal(tools[0].name, 'knowledgebase_upload_file');
+  assert.equal(tools[0].name, 'conversation_create');
+  assert.equal(tools[0].args.agent_id, 'owner');
+  assert.equal(tools[1].name, 'knowledgebase_upload_file');
+  assert.ok(tools.filter((t) => t.name !== 'conversation_create').every((t) => t.args.conversation_id === 'owner-conv'), 'every knowledge call uses the conversation Meko made');
   const deletes = tools.filter((t) => t.name === 'knowledgebase_delete_document').map((t) => t.args.document_id);
   assert.deepEqual(deletes, ['old-1', 'old-2']);
   assert.equal(tools.find((t) => t.args.document_id === 'old-1')!.args.datapack_id, 'dp-1');
@@ -661,7 +667,8 @@ test('HttpMeko keeps the older menu while the new one is still indexing', async 
     urls.push(url);
     const body = init.body ? JSON.parse(init.body) : undefined;
     if (url.endsWith('/api/v1/datapacks')) return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ datapack_id: 'dp-1', datapack_name: 'Bakery' }] }) };
-    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body?.id, result: { content: [{ type: 'text', text: JSON.stringify({ state: 'indexing' }) }] } }) };
+    const out = body?.params?.name === 'conversation_create' ? { id: 'owner-conv' } : { state: 'indexing' };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: body?.id, result: { content: [{ type: 'text', text: JSON.stringify(out) }] } }) };
   };
   await new HttpMeko({ datapack: 'Bakery', fetch, knowledgeDir: dir }).addKnowledge({ filename: 'menu.md', content: '# Menu\n' });
   assert.ok(!urls.some((u) => u.includes('/knowledge-bases/documents')), 'no listing or deleting until the new copy is searchable');

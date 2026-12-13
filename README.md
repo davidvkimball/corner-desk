@@ -10,7 +10,34 @@ The agents never pass what they learn to each other directly. Everything one of 
 - The **reviewer** checks each draft against the facts and against the owner's **house rules**, a short style guide that only the reviewer is given (see below). When it catches a mistake a writer could repeat ("no emoji; name the baker on duty"), it saves a one-line lesson to Meko.
 - The **owner** reports results ("the giveaway flopped"), which the planner reads next week.
 
-So a lesson is taught once and reaches every future draft, and the team's rejection count should fall cycle over cycle. That number is the point of the demo, and in a real run it did not fall cleanly. Claude (`claude-sonnet-5-5`) and Meko local on 2026-12-07, a fresh datapack, three campaign cycles; after cycle 1 the owner reported that the sourdough preorder post flopped ("2 preorders, most people walked in instead") and pasted a customer's comment about the buns selling out:
+So a lesson is taught once and reaches every future draft, and the team's rejection count should fall cycle over cycle. That number is the point of the demo. In real runs it falls, but not cleanly.
+
+## Real run, 2026-12-12
+
+Claude (`claude-sonnet-5-5`) and Meko local 1.20261210.0, a fresh datapack ("Alder Street Bakery (real run 2026-12-12)"), three campaign cycles run with `scripts/week.ts`. After cycle 1 the owner reported that the sourdough preorder email flopped ("2 preorders, most people walked in instead") and pasted a customer's comment ("the cardamom buns were sold out at 11, came all the way from Tacoma"). The raw output, every post and every number, is in [docs/real-run-2026-12-12.txt](docs/real-run-2026-12-12.txt).
+
+| Cycle | Goal | Rejections | Lessons saved | Approved posts | Tokens per approved post | Model calls | Meko searches |
+|---|---|---|---|---|---|---|---|
+| 1 | fill the Saturday rush | 2 | 2 | 3 of 3 | 4,797 | 11 | 53 |
+| 2 | fill the Saturday rush | 0 | 0 (both promoted to collective memory) | 3 of 3 | 3,868 | 7 | 31 |
+| 3 | sell out the sourdough | 1 | 1 | 3 of 3 | 4,575 | 9 | 42 |
+
+Tokens per approved post are the API's own usage reports (input plus output) divided by approved posts. Rejections fell from 2 to 0 in cycle 2, then one came back in cycle 3. The reason, read from the writer's and reviewer's decision traces in Meko: the cycle 3 Google Business writer's search returned the promoted Google Business length lesson but not the promoted lesson that names the bakers, so its first draft named no baker and was sent back. The redraft read the reviewer's new, more explicit baker lesson and passed. The other cycle 3 posts, whose searches did return the baker lesson, passed first time. It is the same kind of miss as cycle 2 of the Dec 7 run (below): a lesson that is in Meko but not in the top results for one post's search.
+
+**Menu prices.** The writer quoted prices from the menu in Meko's knowledge base in 5 of the 9 approved posts (cardamom bun $4.50 four times, country sourdough loaf $9.00 once), and the sent-back first draft of the cycle 3 Google Business post quoted the $9.00 loaf too. Every price in the approved posts matched the menu; the writer never invented one, and the reviewer never flagged a price.
+
+**The owner and the customer reached the plan.** Cycle 2's Facebook post was planned as "Walk in any time from 6 AM ... sourdough baked fresh this morning", with "no preorder needed" in the post, after the preorder email flopped; cycle 2's Instagram angle answers the customer ("Neighbors and out-of-towners alike make the drive. They sell out by 10 AM on Saturdays, so come early"), and cycle 3's Facebook post says "Worth the drive, even from Tacoma."
+
+What Meko holds after the run, in its own web UI (`meko ui`):
+
+- Memories, each labeled with the agent that taught it (owner, customer, reviewer): [docs/meko-memories-by-agent.png](docs/meko-memories-by-agent.png)
+- The two lessons promoted to collective memory after the clean cycle 2: [docs/meko-promoted-lessons.png](docs/meko-promoted-lessons.png)
+- A decision trace: the cycle 3 writer's turn, with the five Meko searches it made and what it saw: [docs/meko-decision-trace.png](docs/meko-decision-trace.png)
+- Each week's approved posts kept as an artifact (`week-1-posts.md` to `week-3-posts.md`): [docs/meko-artifact-week-2.png](docs/meko-artifact-week-2.png)
+
+## Earlier real runs, 2026-12-07
+
+Same model and house rules, Meko local, a fresh datapack, three campaign cycles with the same owner result and a customer comment:
 
 | Cycle | Goal | Rejections | Lessons saved | Approved posts | Tokens per approved post | Model calls | Meko searches |
 |---|---|---|---|---|---|---|---|
@@ -18,11 +45,9 @@ So a lesson is taught once and reaches every future draft, and the team's reject
 | 2 | fill the Saturday rush | 3 | 1 | 2 of 3 | 8,547 | 11 | 53 |
 | 3 | sell out the sourdough | 0 | 0 (all four promoted to collective memory) | 3 of 3 | 3,882 | 7 | 31 |
 
-Token counts are the API's own usage reports. Cycle 2 went wrong on one post, and the reason is a retrieval miss, not a writer ignoring its lessons: the Google Business writer's Meko search for rules returned the emoji and length lessons but not the baker lesson, so its draft named no baker, and three drafts in a row were sent back for it. The post was never approved, and the reviewer saved a second, reworded baker lesson that the duplicate check did not catch. The other two cycle 2 posts, which did read the baker lesson, passed first time. Cycle 3, a new goal, had every post right first time, and its clean cycle promoted all four lessons to collective memory. The first cycle 3 attempt failed before any post was written (the planner returned malformed JSON twice), so cycle 3 was run once more on the same datapack.
+Cycle 2 went wrong on one post, and the reason is a retrieval miss, not a writer ignoring its lessons: the Google Business writer's Meko search for rules returned the emoji and length lessons but not the baker lesson, so its draft named no baker, and three drafts in a row were sent back for it. The post was never approved, and the reviewer saved a second, reworded baker lesson that the duplicate check did not catch. The other two cycle 2 posts, which did read the baker lesson, passed first time. Cycle 3, a new goal, had every post right first time, and its clean cycle promoted all four lessons to collective memory. The first cycle 3 attempt failed before any post was written (the planner returned malformed JSON twice), so cycle 3 was run once more on the same datapack. Since then the writer keeps every lesson Meko returns, the planner gets more room and its parse error on retry, and reworded lessons are caught as duplicates; the Dec 12 run above is after those fixes. The raw output of the Dec 7 runs was not kept.
 
-The owner's result reached the plan. Cycle 2's Facebook post was planned "walk-in focused, since people tend to walk in rather than preorder ... Skip the sourdough preorder pitch, which flopped last time", and cycle 3's sourdough goal was planned with "Walk-in focus, not preorders." The customer's comment reached it too: cycle 2's Instagram angle tells "the neighbor who came at 11 and found them sold out" to come shortly after 6 AM.
-
-An earlier real run the same day (same house rules, no owner result recorded, because the result step then needed an exact topic) gave rejections 2, 0, 0 and 5,365, 3,377 and 3,422 tokens per approved post. Both runs' results are kept; neither is picked over the other.
+An earlier real run the same day (same house rules, no owner result recorded, because the result step then needed an exact topic) gave rejections 2, 0, 0 and 5,365, 3,377 and 3,422 tokens per approved post. All three runs' results are kept; none is picked over the others.
 
 ## House rules: what only the reviewer knows
 
@@ -36,7 +61,7 @@ A real bakery has more rules than facts. The owner's style guide (`houseRules` i
 - Length caps: Instagram and Facebook 70 words, Google Business 50 words, Email 120 words.
 - At most two hashtags, and only on Instagram.
 
-The reviewer judges each draft against them (it is given the draft's measured word count, so a length cap is judged on the real number) and rejects a draft only when it breaks one. Because writers never see the rules, a lesson about one has to state the rule in full. In the real run cycle 1 sent back three drafts and saved three lessons (name the baker and keep hashtags to Instagram; no emoji; the length caps, each stated in full), which later drafts read from Meko. No draft ever used a banned word, so that rule was never taught. (The reviewer's own decision trace in Meko records its prompt, house rules included; the writer never searches conversations, and the planner keeps only its own past plans from conversation search.)
+The reviewer judges each draft against them (it is given the draft's measured word count, so a length cap is judged on the real number) and rejects a draft only when it breaks one. Because writers never see the rules, a lesson about one has to state the rule in full. In the Dec 12 real run cycle 1 sent back two drafts and saved two lessons (no emoji, name the baker on duty and the Instagram and Facebook length cap, in one lesson; the Google Business length cap in another), which later drafts read from Meko. No draft ever used a banned word, so that rule was never taught. (The reviewer's own decision trace in Meko records its prompt, house rules included; the writer never searches conversations, and the planner keeps only its own past plans from conversation search.)
 
 ## Two campaign cycles that learn the customer
 
@@ -97,7 +122,7 @@ A reviewer lesson starts as one agent's memory. When a week goes by with every p
 
 ## Tokens: learning costs less
 
-Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the real run (table at the top) cycle 1 took 13 calls and 5,379 tokens per approved post, cycle 2 took 11 calls and 8,547 (one post never approved, so fewer posts share the cost), and cycle 3 took 7 calls and 3,882. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) cycle 1 takes 13 calls (about 2,070 estimated tokens per approved post), cycle 2 takes 7 (about 1,330) and cycle 3 about 1,250. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which also falls week over week (64, 53, 31 in the real run; 63 to 30 in the demo).
+Every model call in a week is counted (`metered` in `src/llm.ts`): real input and output tokens from the API's usage report, or an estimate of 4 characters a token for the offline model. The dashboard shows tokens per approved post for each week, and `week.ts` prints them. Fewer redrafts mean fewer calls, so shared memory should pay for itself. In the Dec 12 real run (table at the top) cycle 1 took 11 calls and 4,797 tokens per approved post, cycle 2 took 7 calls and 3,868, and cycle 3 (a new goal, one redraft) took 9 calls and 4,575. In the offline demo (a scripted model, so these numbers show the mechanism, not a real result) cycle 1 takes 13 calls (about 2,070 estimated tokens per approved post), cycle 2 takes 7 (about 1,330) and cycle 3 about 1,250. Each agent also asks Meko for a handful of relevant items (5 to 8 per search) instead of being handed every memory, so prompts stay small as the datapack grows. Meko's search reply carries its own `token_savings` estimate (200 tokens a memory, 1000 a knowledge chunk, measured against sending the whole knowledge base); Corner Desk adds it up per week (`context` in the week report) and `week.ts` prints it next to the number of Meko searches, which falls with fewer redrafts (53, 31, 42 in the Dec 12 real run; 63 to 30 in the demo).
 
 ## Decision traces in Meko
 

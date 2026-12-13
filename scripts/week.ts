@@ -5,6 +5,7 @@
 //   node scripts/week.ts plan "fill the Saturday rush"
 //   node scripts/week.ts result "sourdough" "flopped: 2 preorders, most people walked in instead"
 //   (any word from one planned topic; it lists the topics if none or several match)
+//   node scripts/week.ts customer "the cardamom buns were sold out at 11"
 //
 // Options by environment: MEKO_URL (default http://127.0.0.1:7777), MEKO_DATAPACK
 // (default the business name), CLAUDE_MODEL, BUSINESS (path to a JSON file shaped like
@@ -13,7 +14,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { HttpMeko } from '../src/meko.ts';
 import { ClaudeLLM } from '../src/llm.ts';
 import { SAMPLE_BUSINESS, ScriptedLLM } from '../src/offline.ts';
-import { findPost, recordResult, runWeek, teachBusiness, type Business, type PlannedPost } from '../src/team.ts';
+import { findPost, recordCustomer, recordResult, runWeek, teachBusiness, type Business, type PlannedPost } from '../src/team.ts';
 
 const business: Business = process.env.BUSINESS ? JSON.parse(readFileSync(process.env.BUSINESS, 'utf8')) : SAMPLE_BUSINESS;
 // Without ANTHROPIC_API_KEY the scripted model stands in (in its own datapack), so Meko can be tried without a key.
@@ -54,7 +55,10 @@ if (command === 'plan') {
   }
   await recordResult(meko, post, outcome.join(' ') || 'no result given');
   console.log(`Saved to Meko: ${post.topic}: ${outcome.join(' ')}`);
+} else if (command === 'customer') {
+  await recordCustomer(meko, args.join(' '));
+  console.log(`Saved to Meko as the customer: ${args.join(' ')}`);
 } else {
-  console.log('Usage: node scripts/week.ts plan "<goal>" | result "<topic>" "<outcome>"');
+  console.log('Usage: node scripts/week.ts plan "<goal>" | result "<topic>" "<outcome>" | customer "<what a customer said>"');
   process.exit(1);
 }

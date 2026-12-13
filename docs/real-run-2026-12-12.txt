@@ -1,0 +1,98 @@
+# Corner Desk real run, 2026-12-12T23:10:41-08:00
+# Meko: meko 1.20261210.0 (commit 2a0363c); model: claude-sonnet-5-5 (DEFAULT_MODEL); datapack: Alder Street Bakery (real run 2026-12-12) (fresh)
+# git: 11eebaa plus the conversation_id fix and week.ts customer command
+
+$ node scripts/week.ts plan "fill the Saturday rush"
+Taught the team 5 new facts.
+
+Week 1: fill the Saturday rush
+
+Instagram: Cardamom buns sell out by 10 AM Saturday (Morning photo of fresh cardamom buns with a nudge: they're gone by 10 on Saturdays, so come early. Open 6 AM, pickup at the counter.), 2 drafts
+Fresh cardamom buns, just out of the oven this morning. Mira bakes them on Saturdays, and they're gone by 10 AM, so come early if you'd like one. Cardamom bun: $4.50. We open at 6 AM, and everything is pickup at the counter.
+
+Alder Street Bakery, Port Gable. Open 6 AM to 2 PM, Tuesday to Sunday. Closed Mondays.
+
+Email: Preorder sourdough for Saturday (Remind neighbors to preorder Saturday sourdough by 6 PM Friday. Loaves are baked fresh that morning, ready for counter pickup. Open 6 AM to 2 PM.), 1 draft
+Subject: Preorder your Saturday sourdough by 6 PM Friday
+
+Hello neighbors,
+
+A quick reminder for your weekend plans: if you'd like a sourdough loaf on Saturday, please preorder by 6 PM this Friday.
+
+Mira will be baking Saturday morning, so your loaf comes out of the oven fresh and is waiting for you at the counter. The country sourdough loaf is $9.00.
+
+We're open 6 AM to 2 PM on Saturday. We don't deliver, so pickup is at the counter only.
+
+If you're stopping in for a cardamom bun too, come early. They tend to sell out by 10 AM on Saturdays.
+
+See you Saturday,
+Alder Street Bakery
+Port Gable, Washington
+
+Google Business: Saturday hours and early-bird reminder (Update post: open 6 AM to 2 PM Tuesday through Sunday, closed Mondays. Cardamom buns go fast Saturday mornings. Counter pickup only, no delivery.), 2 drafts
+We're open 6 AM to 2 PM, Tuesday through Sunday, and closed Mondays. Mira bakes Saturday mornings, and the cardamom buns usually sell out by 10 AM, so come early. Pickup at the counter only; we don't deliver.
+
+Reviewer rejections: 2
+Model tokens: 8875 in, 5517 out, 11 calls
+Meko searches: 53. Meko's own estimate (200 tokens a memory, 1000 a knowledge chunk): sent 46400, saved 91600 against sending the whole knowledge base
+New shared lesson: Lesson for writers: Never use emoji in any post. Name at least one baker by first name in every post (Mira bakes Saturday and Sunday, Theo bakes Tuesday to Friday). Keep Instagram and Facebook posts to 70 words or fewer, and count every word, including the closing address and hours line.
+New shared lesson: Lesson for writers: Google Business posts must be 50 words or fewer, so count every word and cut extra lines (such as repeated pickup or preorder details) to stay under the cap.
+Decision traces: one Meko conversation per agent (open `meko ui`, Conversations).
+
+$ node scripts/week.ts result sourdough "flopped: 2 preorders, most people walked in instead"
+Saved to Meko: Preorder sourdough for Saturday: flopped: 2 preorders, most people walked in instead
+
+$ node scripts/week.ts customer "the cardamom buns were sold out at 11, came all the way from Tacoma"
+Saved to Meko as the customer: the cardamom buns were sold out at 11, came all the way from Tacoma
+
+$ node scripts/week.ts plan "fill the Saturday rush"
+
+Week 2: fill the Saturday rush
+
+Instagram: Cardamom buns are worth the early trip (Fresh-from-the-oven cardamom bun photo. Neighbors and out-of-towners alike make the drive. They sell out by 10 AM on Saturdays, so come early. Open 6 AM.), 1 draft
+Mira's cardamom buns come out of the oven warm and fragrant, and on Saturday mornings they don't last. They sell out by 10 AM, so come early. Neighbors and folks from out of town make the trip, and we're glad to see every one of you.
+
+Cardamom bun, $4.50.
+
+Open 6 AM to 2 PM, Tuesday to Sunday. Closed Mondays.
+Alder Street Bakery, Port Gable, WA
+
+Facebook: Saturday morning at the counter (Walk in any time from 6 AM: sourdough baked fresh this morning, coffee at the counter, pastries. Come early for the fullest case. Open until 2 PM.), 1 draft
+Saturday mornings at Alder Street Bakery start early. Mira has the sourdough out of the oven fresh this morning, and the coffee is ready at the counter. Walk in any time from 6 AM, no preorder needed. Come early for the fullest case: our cardamom buns ($4.50) usually sell out by 10 AM.
+
+Open 6 AM to 2 PM, Tuesday to Sunday. Closed Mondays.
+
+Google Business: Saturday hours and pickup info (Open Saturday 6 AM to 2 PM. Counter pickup only, no delivery. Cardamom buns go fast, so early arrivals get the best pick. Closed Mondays.), 1 draft
+Saturday at Alder Street Bakery: we're open 6 AM to 2 PM. Mira is baking, and the cardamom buns usually sell out by 10 AM, so come early for first pick. Counter pickup only, no delivery. We're closed Mondays.
+
+Reviewer rejections: 0
+Model tokens: 6736 in, 4869 out, 7 calls
+Meko searches: 31. Meko's own estimate (200 tokens a memory, 1000 a knowledge chunk): sent 33400, saved 50600 against sending the whole knowledge base
+Proven, promoted to Meko's collective memory: Lesson for writers: Never use emoji in any post. Name at least one baker by first name in every post (Mira bakes Saturday and Sunday, Theo bakes Tuesday to Friday). Keep Instagram and Facebook posts to 70 words or fewer, and count every word, including the closing address and hours line.
+Proven, promoted to Meko's collective memory: Lesson for writers: Google Business posts must be 50 words or fewer, so count every word and cut extra lines (such as repeated pickup or preorder details) to stay under the cap.
+Decision traces: one Meko conversation per agent (open `meko ui`, Conversations).
+
+$ node scripts/week.ts plan "sell out the sourdough"
+
+Week 3: sell out the sourdough
+
+Instagram: Fresh sourdough, baked this morning (Photo of loaves cooling on the rack. Baked fresh every morning, so come in from 6 AM and grab a loaf with your coffee. Counter pickup only.), 1 draft
+Loaves cooling on the rack this morning. Theo bakes our sourdough Tuesday to Friday, and Mira bakes Saturday and Sunday, so every morning we're open starts with fresh bread. Come in from 6 AM and grab a loaf with your coffee. Counter pickup only.
+
+Alder Street Bakery, Port Gable. Open 6 AM to 2 PM, closed Mondays.
+
+Facebook: Come early for buns and bread (Our cardamom buns go fast, so come early. While you're at the counter, add a fresh sourdough loaf to your bag. Worth the drive, even from Tacoma.), 1 draft
+Cardamom buns go fast, and on Saturdays Mira's batch is usually gone by 10 AM. Come early for yours, $4.50 each. While you're at the counter, add a fresh sourdough loaf to your bag. It's baked that same morning. Worth the drive, even from Tacoma.
+
+Alder Street Bakery, Port Gable. Open 6 AM to 2 PM, Tuesday to Sunday. Closed Mondays.
+
+Google Business: Sourdough baked fresh daily (Fresh sourdough baked every morning. Walk in and pick up at the counter. Open Tuesday to Sunday, 6 AM to 2 PM, closed Mondays.), 2 drafts
+Fresh sourdough comes out of our oven every morning. Theo bakes Tuesday to Friday, and Mira takes over Saturday and Sunday. Walk in and pick up a loaf at the counter. We're open Tuesday to Sunday, 6 AM to 2 PM, closed Mondays.
+
+Reviewer rejections: 1
+Model tokens: 8198 in, 5528 out, 9 calls
+Meko searches: 42. Meko's own estimate (200 tokens a memory, 1000 a knowledge chunk): sent 39600, saved 170400 against sending the whole knowledge base
+New shared lesson: Lesson for writers: Every post must name at least one baker by first name. Mira bakes Saturday and Sunday, and Theo bakes Tuesday to Friday. For example, write 'Theo bakes our sourdough Tuesday to Friday' and make sure the name is actually in the text.
+Decision traces: one Meko conversation per agent (open `meko ui`, Conversations).
+
+# finished 2026-12-12T23:12:43-08:00
