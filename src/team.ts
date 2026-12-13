@@ -233,7 +233,8 @@ export async function write(llm: LLM, meko: ContextStore, business: Business, po
     ...(await meko.search(`Customer said: ${post.topic} ${post.angle}`, AGENTS.writer, 3, conv)),
     // Lessons are few and short: ask for more and keep only lessons, so a sixth-ranked lesson is not lost
     // (a real run's cycle 2 missed the baker lesson at a limit of 6).
-    ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 15, conv)).filter((h) => /^lesson\b/i.test(h.memory.trim())),
+    // The top 6 as before (owner facts like the brand voice come through here), plus any further lessons.
+    ...(await meko.search(`lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 15, conv)).filter((h, i) => i < 6 || /^lesson\b/i.test(h.memory.trim())),
     ...(await kb(meko, `${post.topic} price menu`, AGENTS.writer, 2, conv)),
     // Proven lessons live in collective memory (the knowledge base) once promoted.
     ...(await kb(meko, `lesson for writers rules voice never always ${post.channel}`, AGENTS.writer, 4, conv)),
@@ -440,15 +441,17 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'nu
 /** True when shared memory already holds this lesson, word for word or very nearly. */
 async function known(meko: ContextStore, lesson: string): Promise<boolean> {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  // Compare what the lessons say, not the shared "Lesson for writers:" opening.
+  const body = (s: string) => s.replace(/^\s*lesson for writers:\s*/i, '');
   const hits = [...(await meko.search(lesson, AGENTS.reviewer, 3)), ...(await kb(meko, lesson, AGENTS.reviewer, 8)).filter((h) => h.collective)];
   // Exact, or nearly the same words: a model rephrases the same lesson from week to week.
-  const w = (s: string) => new Set(norm(s).split(' ').filter((x) => x.length > 2));
+  const w = (s: string) => new Set(norm(body(s)).split(' ').filter((x) => x.length > 2));
   const mine = w(lesson);
   return hits.some((h) => {
     if (norm(h.memory) === norm(lesson)) return true;
     const theirs = w(h.memory);
     const shared = [...mine].filter((x) => theirs.has(x)).length;
-    return shared / Math.max(1, new Set([...mine, ...theirs]).size) >= 0.6;
+    return shared / Math.max(1, new Set([...mine, ...theirs]).size) >= 0.75;
   });
 }
 
