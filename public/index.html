@@ -25,101 +25,117 @@
     --t-1: 0.8rem; --t0: 1rem; --t1: 1.25rem; --t2: 1.563rem; --t3: 1.953rem; --t4: 2.441rem; --t5: 3.052rem;
     --gutter: max(16px, env(safe-area-inset-left));
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    /* 4px spacing steps */
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px; --s7: 64px;
+    --tap: 48px;
+    /* thermal paper grain: nnnoise (fffuel) output, recoloured to the ticket ink */
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 700' width='350' height='350'%3E%3Cdefs%3E%3Cfilter id='n' x='-20%25' y='-20%25' width='140%25' height='140%25' filterUnits='objectBoundingBox' primitiveUnits='userSpaceOnUse' color-interpolation-filters='linearRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.102' numOctaves='4' seed='15' stitchTiles='stitch' x='0%25' y='0%25' width='100%25' height='100%25' result='t'/%3E%3CfeSpecularLighting surfaceScale='15' specularConstant='0.75' specularExponent='20' lighting-color='%23262a31' x='0%25' y='0%25' width='100%25' height='100%25' in='t'%3E%3CfeDistantLight azimuth='3' elevation='100'/%3E%3C/feSpecularLighting%3E%3C/filter%3E%3C/defs%3E%3Crect width='700' height='700' fill='%23262a31' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
     color-scheme: light;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--steel); color: var(--ink); font: 400 var(--t0)/1.5 var(--head); }
-  main { max-width: 1180px; margin: 0 auto; padding: 28px var(--gutter) 64px; }
+  main { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--gutter) var(--s7); }
   h1, h2, p { margin: 0; }
-  .ic { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.2em; }
+  .ic { display: block; width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  .app { font: 600 var(--t-1)/1 var(--mono); color: var(--ink-2); display: flex; gap: 8px; align-items: center; }
-  h1 { font: 800 clamp(var(--t3), 6vw, var(--t5))/1 var(--head); letter-spacing: -0.02em; margin: 10px 0 20px; }
-  h2 { font: 700 var(--t2)/1.1 var(--head); letter-spacing: -0.01em; margin: 40px 0 14px; }
+  .app { font: 600 var(--t-1)/1 var(--mono); color: var(--ink-2); display: flex; gap: var(--s2); align-items: center; }
+  h1 { font: 800 clamp(var(--t3), 6vw, var(--t5))/1 var(--head); letter-spacing: -0.02em; margin: var(--s3) 0 var(--s5); }
+  h2 { font: 700 var(--t2)/1.1 var(--head); letter-spacing: -0.01em; margin: var(--s6) 0 var(--s4); }
 
-  form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  form { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: stretch; }
   input, select, textarea { font: 500 var(--t0)/1.3 var(--head); color: var(--ink); min-width: 0; border-radius: 0; }
-  input, select { min-height: 48px; padding: 10px 12px; background: var(--paper); border: 2px solid var(--rail-hi); }
+  input, select { min-height: var(--tap); padding: 0 var(--s3); background: var(--paper); border: 2px solid var(--rail-hi); }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); }
-  #run input[name=goal] { flex: 1 1 280px; font-size: var(--t1); background: transparent; border: 0; border-bottom: 3px solid var(--ink); padding: 8px 0; }
-  select { max-width: 100%; }
+  #run input[name=goal] { flex: 1 1 280px; font-size: var(--t1); background: transparent; border: 0; border-bottom: 3px solid var(--ink); padding: 0; }
+  select { flex: 1 1 100%; width: 100%; }
   select:empty { display: none; }
-  #result input, #customer input { flex: 1 1 220px; }
-  button { font: 700 var(--t0)/1 var(--head); min-height: 48px; padding: 0 20px; background: var(--ink); color: var(--paper); border: 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; transition: background-color 150ms var(--ease); }
+  #result input, #customer input { flex: 1 1 200px; }
+  .counter button { flex: none; width: 11.5rem; justify-content: center; }
+  button { font: 700 var(--t0)/1 var(--head); min-height: var(--tap); padding: 0 var(--s5); background: var(--ink); color: var(--paper); border: 0; cursor: pointer; display: inline-flex; gap: var(--s2); align-items: center; justify-content: center; transition: background-color 150ms var(--ease); }
   button:hover { background: #3c424b; }
   button:active { background: #14171b; }
   button:disabled { background: var(--rail-hi); color: #e9ecee; cursor: default; }
+  button.done { background: var(--blue); }
   #run-btn { background: var(--red); }
   #run-btn:hover { background: #b2241f; }
   #run-btn:disabled { background: var(--rail-hi); }
-  .status { color: var(--ink-2); min-height: 1.5em; margin: 10px 0 0; }
+  .status { color: var(--ink-2); min-height: 1.5em; margin: var(--s3) 0 0; }
 
   /* the rail and its cycle tickets */
-  .rail { position: relative; margin-top: 14px; padding-top: 18px; }
-  .rail::before { content: ""; position: absolute; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); top: 0; height: 22px; background: var(--rail); box-shadow: inset 0 3px 0 var(--rail-hi), inset 0 -4px 0 var(--rail-lo); z-index: 2; }
-  .cycles { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; min-height: 40px; }
-  .cycles .empty { padding-top: 14px; }
+  .rail { position: relative; margin-top: var(--s4); padding-top: 22px; }
+  /* the steel rail runs the content width, with a bracket at each end */
+  .rail::after { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 14px; border-inline: 6px solid var(--rail-lo); z-index: 3; pointer-events: none; }
+  .rail::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px; background: var(--rail); box-shadow: inset 0 3px 0 var(--rail-hi), inset 0 -4px 0 var(--rail-lo); z-index: 2; }
+  .cycles { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: flex-start; min-height: 40px; }
+  .cycles .empty { padding-top: var(--s4); }
   .hang { filter: drop-shadow(0 2px 2px rgb(38 42 49 / 0.18)); }
-  .ticket { background: var(--paper); font: 400 var(--t-1)/1.45 var(--mono); color: var(--ink); padding: 16px 16px 22px; }
+  .ticket { background: var(--grain), var(--paper); font: 400 var(--t-1)/1.45 var(--mono); color: var(--ink); padding: var(--s4) var(--s4) var(--s5); }
   /* torn bottom edge, the way a ticket comes off the printer */
   .torn { -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat; }
   .torn2 { -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x; padding-top: 22px; }
   .cycles > .hang { flex: none; width: 168px; }
-  .cycle { padding-top: 14px; }
+  .cycle { padding-top: var(--s4); }
   .cycle .no { font: 600 var(--t3)/1 var(--mono); }
-  .cycle .goal { display: block; margin: 4px 0 8px; min-height: 2.9em; overflow-wrap: anywhere; }
-  .cycle dl { margin: 0; border-top: 1px dashed var(--rule); padding-top: 6px; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
+  .cycle .goal { display: block; margin: var(--s1) 0 var(--s2); min-height: 2.9em; overflow-wrap: anywhere; }
+  .cycle dl { margin: 0; border-top: 1px dashed var(--rule); padding-top: var(--s2); display: grid; grid-template-columns: 1fr auto; column-gap: var(--s2); }
   .cycle dt { color: var(--ink-2); }
   .cycle dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
   .cycle dd.bad { color: var(--red); }
-  .fresh { animation: drop 420ms var(--ease) both; }
-  @keyframes drop { from { transform: translateY(-110%); } to { transform: none; } }
+  /* new tickets wait for the print choreography (Motion); without it they simply appear */
+  .pending { opacity: 0; }
 
   /* the pass: this cycle's posts */
-  .meko { color: var(--ink-2); margin: 0 0 10px; }
+  .meko { color: var(--ink-2); margin: 0 0 var(--s3); }
   .meko a { color: var(--blue); margin-right: 14px; }
-  .pass { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; align-items: start; }
+  .pass { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s5); align-items: stretch; margin-top: var(--s3); }
+  .pass > .hang { display: flex; }
+  .post { flex: 1; display: flex; flex-direction: column; }
+  .post .edit { margin-top: auto; padding-top: var(--s3); }
   .post { position: relative; font-size: 0.9375rem; }
-  .post .chan { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-  .post .topic { display: block; font: 600 var(--t1)/1.25 var(--mono); margin: 4px 0 10px; overflow-wrap: anywhere; padding-right: 96px; }
-  .post .text { margin: 0; padding: 10px 0; border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule); white-space: pre-wrap; font-size: var(--t0); line-height: 1.5; }
-  .stamp { position: absolute; top: 18px; right: 14px; transform: rotate(-7deg); border: 2.5px solid currentColor; padding: 3px 7px; font: 600 var(--t-1)/1.15 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; text-align: center; max-width: 92px; mix-blend-mode: multiply; opacity: 0.9; }
+  .post .chan { display: block; min-height: 1.45em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .post .topic { display: block; font: 600 var(--t1)/1.25 var(--mono); margin: var(--s1) 0 var(--s3); overflow-wrap: anywhere; padding-right: 108px; }
+  .post .text { margin: 0; border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule); padding: var(--s3) 0; white-space: pre-wrap; font-size: var(--t0); line-height: 1.5; }
+  .stamp { position: absolute; top: 26px; right: var(--s4); transform: rotate(-7deg); border: 2.5px solid currentColor; padding: 3px 7px; font: 600 var(--t-1)/1.15 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; text-align: center; max-width: 92px; mix-blend-mode: multiply; opacity: 0.9; }
   .stamp.ok { color: var(--blue); }
   .stamp.back { color: var(--red); }
   .stamp.mine { color: var(--amber); }
-  .warn { color: var(--red); margin: 8px 0 0; }
-  details { margin: 8px 0 0; color: var(--ink-2); }
-  details summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+  .warn { color: var(--red); margin: var(--s2) 0 0; }
+  details { margin: var(--s2) 0 0; color: var(--ink-2); }
+  /* the +/- marker sits on the first line when a summary wraps */
+  details summary { cursor: pointer; min-height: 32px; padding: var(--s1) 0; display: flex; align-items: flex-start; gap: var(--s2); list-style: none; }
   details summary::-webkit-details-marker { display: none; }
-  details summary::before { content: "+"; font-weight: 600; width: 1ch; }
+  details summary::before { content: "+"; font-family: var(--mono); font-weight: 600; width: 1ch; flex: none; }
   details[open] summary::before { content: "-"; }
-  details textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0; font: 400 var(--t0)/1.45 var(--mono); padding: 10px; background: #f4f5f2; border: 2px solid var(--rule); resize: vertical; }
-  details ul { margin: 4px 0 0; }
-  details li { padding: 5px 0; border-top: 1px dotted var(--rule); }
-  .who { font-weight: 600; text-transform: uppercase; color: var(--ink); margin-right: 8px; }
+  details textarea { display: block; width: 100%; min-height: 112px; margin: var(--s2) 0; font: 400 var(--t0)/1.45 var(--mono); padding: var(--s3); background: #f4f5f2; border: 2px solid var(--rule); resize: vertical; }
+  details ul { margin: var(--s1) 0 0; padding-left: calc(1ch + var(--s2)); }
+  details li { padding: var(--s1) 0; border-top: 1px dotted var(--rule); }
+  .who { font-weight: 600; text-transform: uppercase; color: var(--ink); margin-right: var(--s2); }
   ul { list-style: none; margin: 0; padding: 0; }
 
   /* lessons roll and the counter */
-  .lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
   @media (max-width: 820px) { .lower { grid-template-columns: minmax(0, 1fr); gap: 0; } }
   .roll { font-size: 0.9375rem; }
-  .roll li { padding: 9px 0; border-top: 1px dashed var(--rule); }
+  .roll li { padding: var(--s2) 0; border-top: 1px dashed var(--rule); }
   .roll li:first-child { border-top: 0; }
-  .roll .who { display: block; margin: 0 0 2px; font-size: var(--t-1); }
+  .roll .who { display: block; margin: 0 0 var(--s1); font-size: var(--t-1); }
   .roll .who b { color: var(--blue); font-weight: 600; }
-  .counter li { padding: 10px 0; border-top: 1px solid var(--steel-2); }
-  .counter .who { font: 600 var(--t-1)/1 var(--mono); display: block; margin-bottom: 3px; color: var(--ink-2); }
+  .counter ul { margin-top: var(--s3); }
+  .counter li { padding: var(--s3) 0; border-top: 1px dashed var(--rail-hi); }
+  .counter .who { font: 600 var(--t-1)/1 var(--mono); display: block; margin-bottom: var(--s1); color: var(--ink-2); }
   .empty { color: var(--ink-2); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* side by side, a two-line topic on one ticket must not push its neighbours' text out of line */
+  @media (min-width: 700px) { .post .topic { min-height: 2.5em; } }
   @media (max-width: 520px) {
-    .cycles { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 8px; scrollbar-width: thin; }
-    .cycles > .hang { width: 156px; scroll-snap-align: start; }
-    .post .topic { padding-right: 84px; }
+    .rail::before, .rail::after { left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); }
+    .rail::after { border-inline-width: 0; }
+    #run-btn, .counter button { flex: 1 1 100%; width: auto; }
+    .cycles { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--s2); scroll-padding-inline: var(--gutter); scrollbar-width: thin; }
+    .cycles > .hang { width: 168px; scroll-snap-align: start; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fresh { animation: fade 200ms linear both; }
-    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
     button { transition: none; }
   }
 </style>
@@ -163,13 +179,13 @@
       <form id="result">
         <select name="topic" aria-label="Post"></select>
         <input name="outcome" placeholder="flopped, 3 comments" aria-label="How it did" />
-        <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save to Meko</button>
+        <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>Save to Meko</span></button>
       </form>
       <ul id="results"></ul>
       <h2>What are customers saying?</h2>
       <form id="customer">
         <input name="text" placeholder="a review, a DM, a word at the counter" aria-label="What a customer said" />
-        <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save to Meko</button>
+        <button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>Save to Meko</span></button>
       </form>
       <ul id="customers"></ul>
     </section>
@@ -179,6 +195,41 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   let shownWeeks = null;
+  let shownLessons = null;
+
+  // Print choreography (Motion's mini animate, MIT, vendored): a new cycle ticket drops from the rail,
+  // the cycle's posts feed out of the printer one after another, then the reviewer's stamp comes down.
+  // Reduced motion gets the same order as short fades; if the module never loads, everything just shows.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = import('/vendor/motion-mini.js').catch(() => null);
+  const ease = [0.16, 1, 0.3, 1];
+  async function choreograph() {
+    const pending = [...document.querySelectorAll('.pending')];
+    if (!pending.length) return;
+    const m = await motion;
+    if (!m) { pending.forEach((el) => el.classList.remove('pending')); return; }
+    const { animate } = m;
+    const show = (el) => { el.classList.remove('pending'); };
+    const cycles = pending.filter((el) => el.matches('.cycles > .hang'));
+    const posts = pending.filter((el) => el.matches('.pass > .hang'));
+    const lessons = pending.filter((el) => el.matches('#lessons li'));
+    if (reduce.matches) {
+      [...cycles, ...posts, ...lessons].forEach((el, i) => { show(el); animate(el, { opacity: [0, 1] }, { duration: 0.2, delay: i * 0.05, ease: 'linear' }); });
+      return;
+    }
+    cycles.forEach((el) => { show(el); animate(el, { transform: ['translateY(-105%)', 'translateY(0)'] }, { duration: 0.46, ease }); });
+    const t0 = cycles.length ? 0.28 : 0;
+    posts.forEach((el, i) => {
+      const stampEl = el.querySelector('.stamp');
+      if (stampEl) stampEl.style.opacity = '0';
+      show(el);
+      const d = t0 + i * 0.07;
+      // the paper feeds down from the top edge, the way a thermal printer pushes it out
+      animate(el, { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'], transform: ['translateY(-16px)', 'translateY(0)'] }, { duration: 0.42, delay: d, ease });
+      if (stampEl) animate(stampEl, { opacity: [0, 0.9], transform: ['translateY(-10px) rotate(-18deg)', 'translateY(0) rotate(-7deg)'] }, { duration: 0.2, delay: d + 0.38, ease: [0.3, 0, 0.2, 1] });
+    });
+    lessons.forEach((el, i) => { show(el); animate(el, { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'], opacity: [0, 1] }, { duration: 0.36, delay: t0 + posts.length * 0.07 + 0.3 + i * 0.07, ease }); });
+  }
 
   // What an agent pulled from Meko before its first draft, and which agent taught it.
   function readFirst(context, open, who = 'Writer') {
@@ -208,13 +259,14 @@
         const t = w.tokens;
         const approved = w.posts.filter((p) => p.reviewed === true && !p.problems.length && !p.error).length;
         const per = t && approved ? Math.round((t.input + t.output) / approved) : null;
-        const fresh = shownWeeks !== null && i >= shownWeeks ? ' fresh' : '';
+        const fresh = shownWeeks !== null && i >= shownWeeks ? ' pending' : '';
         return `<div class="hang${fresh}"><div class="ticket torn cycle"><span class="no">#${w.week}</span><span class="goal">${esc(w.goal)}</span><dl>
           <dt>sent back</dt><dd class="${w.rejections ? 'bad' : ''}">${w.rejections}</dd>
           <dt>tokens/post</dt><dd>${per === null ? '-' : per >= 10000 ? Math.round(per / 1000) + 'k' : per.toLocaleString('en-US')}</dd>
           ${t ? `<dt>model calls</dt><dd>${t.estimated ? '~' : ''}${t.calls}</dd>` : ''}
           ${w.context ? `<dt>Meko reads</dt><dd>${w.context.searches}</dd>` : ''}</dl></div></div>`;
       }).join('');
+      const newWeek = shownWeeks !== null && s.weeks.length > shownWeeks;
       shownWeeks = s.weeks.length;
       const last = s.weeks[s.weeks.length - 1];
       $('pass-section').hidden = false;
@@ -234,7 +286,7 @@
       const trace = !ui && last.trace && last.trace.length ? `<details><summary>Decision trace, as recorded in Meko</summary>${last.traceError ? `<p class="warn">Partly recorded: ${esc(last.traceError)}</p>` : ''}<ul>${last.trace.map((t) => t.reasoning.map((r) => `<li><span class="who">${esc(t.agent)}</span>${esc(r)}</li>`).join('')).join('')}</ul></details>` : '';
       $('plan-read').innerHTML = (last.planContext ? readFirst(last.planContext, false, 'Planner') : '') + trace;
       $('posts').innerHTML = last.posts.map((p, i) => `
-        <div class="hang"><article class="ticket torn2 post">
+        <div class="hang${newWeek ? ' pending' : ''}"><article class="ticket torn2 post">
           <span class="chan">${esc(p.plan.channel)}</span>${stamp(p)}
           <span class="topic">${esc(p.plan.topic)}</span>
           <p class="text">${esc(p.draft)}</p>
@@ -247,9 +299,21 @@
     } else {
       shownWeeks = 0;
     }
-    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l) => `<li><span class="who">${esc(l.agent)}${l.collective ? ' <b>shared with all</b>' : ''}</span>${esc(l.text)}</li>`).join('');
+    if (s.lessons.length) $('lessons').innerHTML = s.lessons.map((l, i) => `<li${shownLessons !== null && i >= shownLessons ? ' class="pending"' : ''}><span class="who">${esc(l.agent)}${l.collective ? ' <b>shared with all</b>' : ''}</span>${esc(l.text)}</li>`).join('');
+    shownLessons = s.lessons.length;
     $('customers').innerHTML = (s.customers || []).map((t) => `<li><span class="who">customer</span>${esc(t)}</li>`).join('');
     $('results').innerHTML = s.results.map((r) => `<li><span class="who">${esc(r.topic)}</span>${esc(r.outcome)}</li>`).join('');
+    choreograph();
+  }
+
+  // Feedback on a save: the button's word changes in place for a moment.
+  function saved(btn) {
+    const label = btn.querySelector('span');
+    if (!label) return;
+    const was = label.textContent;
+    label.textContent = 'Saved';
+    btn.classList.add('done');
+    setTimeout(() => { label.textContent = was; btn.classList.remove('done'); }, 1400);
   }
 
   async function call(path, data) {
@@ -280,6 +344,7 @@
     try {
       render(await call('/api/result', { topic: $('result').topic.value, outcome: $('result').outcome.value }));
       $('result').outcome.value = '';
+      saved($('result').querySelector('button'));
       $('status').textContent = 'Saved to Meko. The planner reads it next cycle.';
     } catch (err) {
       $('status').textContent = err.message;
@@ -306,6 +371,7 @@
     try {
       render(await call('/api/customer', { text: $('customer').text.value }));
       $('customer').text.value = '';
+      saved($('customer').querySelector('button'));
       $('status').textContent = 'Saved to Meko. The planner and writer read it next cycle.';
     } catch (err) {
       $('status').textContent = err.message;

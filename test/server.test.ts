@@ -15,6 +15,11 @@ test('dashboard API: run a week, record a result, run again', async () => {
     const page = await (await fetch(base + '/')).text();
     assert.match(page, /Corner Desk/);
     assert.doesNotMatch(page, /—/, 'no em dashes in copy');
+    // The print choreography's Motion bundle is served locally and stays small.
+    const vendor = await fetch(base + '/vendor/motion-mini.js');
+    assert.equal(vendor.status, 200);
+    assert.match(vendor.headers.get('content-type') ?? '', /javascript/);
+    assert.ok((await vendor.text()).length < 20_000);
 
     const s1 = await (await post('/api/week', { goal: 'fill the Saturday rush' })).json();
     assert.equal(s1.weeks.length, 1);

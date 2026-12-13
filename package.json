@@ -17,7 +17,8 @@
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check.ts",
-    "proof": "node scripts/proof.ts"
+    "proof": "node scripts/proof.ts",
+    "vendor": "node scripts/vendor.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0"
@@ -26,6 +27,8 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "motion": "^15.0.2",
     "typescript": "^7.0.2"
   }
 }

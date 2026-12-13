@@ -118,4 +118,4 @@ Each week every agent gets its own Meko conversation ("Alder Street Bakery, week
 
 ## License
 
-MIT
+MIT. Third-party pieces (Motion, the nnnoise grain, Lucide icons, and the two fonts) and their licenses are listed in [CREDITS.md](CREDITS.md).

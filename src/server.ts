@@ -51,6 +51,9 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
         } catch {
           res.writeHead(404).end();
         }
+      } else if (req.method === 'GET' && url.pathname === '/vendor/motion-mini.js') {
+        // Motion's mini animate (MIT), bundled by scripts/vendor.ts: the dashboard's print choreography.
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=86400' }).end(readFileSync(new URL('../public/vendor/motion-mini.js', import.meta.url)));
       } else if (req.method === 'GET' && url.pathname === '/api/state') {
         json(res, 200, state);
       } else if (req.method === 'POST' && url.pathname === '/api/week') {
