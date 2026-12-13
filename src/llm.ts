@@ -45,6 +45,9 @@ export function metered(llm: LLM): { llm: LLM; count: TokenCount } {
 
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
+/** Extra output tokens on every call, for the thinking the model may do before its answer. */
+export const THINKING_HEADROOM = 2048;
+
 export class ClaudeLLM implements LLM {
   private client: Anthropic;
   private model: string;
@@ -58,7 +61,9 @@ export class ClaudeLLM implements LLM {
   async complete(req: { system: string; prompt: string; maxTokens?: number }): Promise<string> {
     const msg = await this.client.messages.create({
       model: this.model,
-      max_tokens: req.maxTokens ?? 1200,
+      // The model can think before it answers, and thinking counts against max_tokens: without this
+      // headroom a 300-token answer (the edit lesson) came back cut off mid-JSON and was dropped.
+      max_tokens: (req.maxTokens ?? 1200) + THINKING_HEADROOM,
       system: req.system,
       messages: [{ role: 'user', content: req.prompt }],
     });

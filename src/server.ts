@@ -17,10 +17,12 @@ export interface TeamState {
   lessons: { text: string; agent: string; collective?: boolean }[];
   /** The datapack's page in Meko's web UI, when the store is a real Meko. */
   mekoUi?: string;
+  /** The next campaign cycle number, counting real runs made before this dashboard started. */
+  nextWeek?: number;
 }
 
 export function createApp(deps: { meko: ContextStore; llm: LLM; business: Business; page?: string; weeksBefore?: number; onWeek?: (report: WeekReport) => void }): Server {
-  const state: TeamState = { business: deps.business, weeks: [], results: [], customers: [], lessons: [] };
+  const state: TeamState = { business: deps.business, weeks: [], results: [], customers: [], lessons: [], nextWeek: (deps.weeksBefore ?? 0) + 1 };
   const page = deps.page ?? readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   let busy = false;
   let taught = false;
@@ -73,6 +75,7 @@ export function createApp(deps: { meko: ContextStore; llm: LLM; business: Busine
             report.trace = Object.entries(report.conversations).map(([agent, id]) => ({ agent, reasoning: (meko.conversations.find((c) => c.id === id)?.turns ?? []).map((t) => t.reasoning ?? '').filter(Boolean) }));
           }
           state.weeks.push(report);
+          state.nextWeek = report.week + 1;
           deps.onWeek?.(report);
           for (const l of report.lessonsSaved) state.lessons.push({ text: l, agent: AGENTS.reviewer });
           for (const l of report.promoted ?? []) {

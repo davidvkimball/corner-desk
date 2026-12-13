@@ -253,7 +253,7 @@
 
   function render(s) {
     $('biz').textContent = s.business.name;
-    $('run-label').textContent = `Fire cycle ${s.weeks.length ? s.weeks[s.weeks.length - 1].week + 1 : 1}`;
+    $('run-label').textContent = `Fire cycle ${s.weeks.length ? s.weeks[s.weeks.length - 1].week + 1 : s.nextWeek || 1}`;
     if (s.weeks.length) {
       $('weeks').innerHTML = s.weeks.map((w, i) => {
         const t = w.tokens;
