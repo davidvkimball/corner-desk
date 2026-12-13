@@ -2,6 +2,8 @@
 
 Campaigns that know the customer: a marketing team of AI agents for one small business, a planner, a writer and a reviewer, that learn from each other, from the owner and from customers through shared memory in [Meko](https://github.com/yugabyte/meko). Each campaign cycle is planned from what the last one taught.
 
+**Demo video:** https://youtu.be/tjpLeK-uQ2k
+
 The agents never pass what they learn to each other directly. Everything one of them learns goes into the business's Meko datapack, and every agent searches Meko before it acts:
 
 - The **owner** teaches the business once: hours, what it does not offer, brand voice, best sellers, and the menu with prices (in Meko's knowledge base).
